@@ -1,0 +1,84 @@
+/* Python 邏輯解碼任務：第三、四關素材整合 CSS
+   先由 JS 設定 --asset-* URL（見 integration-js-patch.txt）。 */
+
+/* Stage 3：RPG 戰鬥角色圖 */
+#battle-arena-box {
+  background-image: radial-gradient(circle at center, rgba(49,46,129,.72), rgba(11,17,32,.96)), var(--asset-battle-bg, none);
+  background-size: cover;
+  background-position: center;
+}
+#hero-combatant-box,
+#demon-combatant-box {
+  position: relative;
+  min-height: 142px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-right: 112px;
+  overflow: hidden;
+}
+#hero-combatant-box::after,
+#demon-combatant-box::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  width: 106px;
+  height: 112px;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 7px rgba(0,0,0,.45));
+}
+#hero-combatant-box::after { background-image: var(--asset-hero); }
+#demon-combatant-box::after { background-image: var(--asset-boss); }
+#hero-combatant-box .hp-bar-wrap,
+#demon-combatant-box .hp-bar-wrap { max-width: 100%; }
+
+/* Stage 4：迷宮格子使用圖片材質；保留原本點擊、選取與碰撞狀態 */
+#robot-maze-grid .maze-cell {
+  background-image: var(--asset-grass);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-color: rgba(255,255,255,.28);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 3px 7px rgba(0,0,0,.25);
+}
+#robot-maze-grid .maze-cell.cell-trap {
+  background-image: var(--asset-spike);
+  background-color: #321b24;
+}
+#robot-maze-grid .maze-cell.cell-goal {
+  background-image: var(--asset-portal);
+  background-color: #0f2922;
+}
+#robot-maze-grid .maze-cell.cell-gem {
+  background-image: var(--asset-gem);
+}
+#robot-maze-grid .maze-cell.cell-visited:not(.cell-trap):not(.cell-goal):not(.cell-gem) {
+  box-shadow: inset 0 0 0 999px rgba(56,189,248,.18), 0 3px 7px rgba(0,0,0,.25);
+}
+#robot-maze-grid .maze-entity-icon.robot-sprite {
+  display: block;
+  width: 72%;
+  height: 72%;
+  min-height: 38px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  font-size: 0;
+  line-height: 0;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.45));
+}
+#robot-maze-grid .robot-dir-u { background-image: var(--asset-robot-up); }
+#robot-maze-grid .robot-dir-r { background-image: var(--asset-robot-right); }
+#robot-maze-grid .robot-dir-d { background-image: var(--asset-robot-down); }
+#robot-maze-grid .robot-dir-l { background-image: var(--asset-robot-left); }
+
+@media (max-width: 760px) {
+  #hero-combatant-box, #demon-combatant-box { min-height: 128px; padding-right: 92px; }
+  #hero-combatant-box::after, #demon-combatant-box::after { width: 88px; height: 96px; }
+  #robot-maze-grid .maze-cell { border-radius: 8px; }
+  #robot-maze-grid .maze-entity-icon.robot-sprite { width: 82%; height: 82%; }
+}

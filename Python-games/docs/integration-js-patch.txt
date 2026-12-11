@@ -1,0 +1,45 @@
+【整合步驟】
+1. 將 python-game-assets 整個資料夾上傳到 GitHub Pages 專案根目錄。
+2. 取得素材根網址，例如：
+   https://你的帳號.github.io/你的專案/python-game-assets
+3. 在 Index.html 的 <head> 中，原有 <style> 區塊之後加入：
+   <link rel="stylesheet" href="https://你的帳號.github.io/你的專案/python-game-assets/docs/integration.css">
+4. 在 Index.html 原本主要 <script> 區塊最前方（任何遊戲函式之前）加入以下設定：
+
+const GAME_ASSET_BASE = 'https://你的帳號.github.io/你的專案/python-game-assets';
+const gameAssetVars = {
+  '--asset-hero': 'stage3/hero-idle.png',
+  '--asset-boss': 'stage3/boss-idle.png',
+  '--asset-grass': 'stage4/tiles/grass-tile.png',
+  '--asset-spike': 'stage4/tiles/spike-tile.png',
+  '--asset-gem': 'stage4/tiles/gem-tile.png',
+  '--asset-portal': 'stage4/tiles/portal-tile.png',
+  '--asset-robot-up': 'stage4/robot-up.png',
+  '--asset-robot-right': 'stage4/robot-right.png',
+  '--asset-robot-down': 'stage4/robot-down.png',
+  '--asset-robot-left': 'stage4/robot-left.png'
+};
+Object.keys(gameAssetVars).forEach(function(cssVar) {
+  document.documentElement.style.setProperty(
+    cssVar,
+    'url("' + GAME_ASSET_BASE + '/' + gameAssetVars[cssVar] + '")'
+  );
+});
+
+5. 修改 renderRobotMazeGrid() 中「機器人目前所在格」的 icon 產生方式。
+   找到原本這段：
+
+   icon = '<span class="maze-entity-icon">' + getDirArrow(robotCurrentPos.dir) + '</span>';
+
+   改成：
+
+   icon = '<span class="maze-entity-icon robot-sprite robot-dir-' +
+     String(robotCurrentPos.dir || 'U').toLowerCase() + '" aria-label="機器人"></span>';
+
+6. 其他遊戲邏輯、題庫 JSON、計分、GAS 後端都不需要修改。
+
+【重要】
+- CSS 只負責視覺，不改變第三關追蹤判斷、HP 計算或第四關路徑模擬。
+- 第四關原始程式目前是 5×5 迷宮；素材表中雖有較多地磚圖，但不應把地圖改成 7×7，除非另外調整題庫與模擬器。
+- GitHub Pages 必須公開可讀，且素材網址需使用 HTTPS。
+- 這份整合碼是針對目前 Index.html 的選擇器與函式名稱製作；先在測試部署網址驗證，再更新正式 GAS Web App。
