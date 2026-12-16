@@ -12,7 +12,7 @@ const CACHE_KEY_ROSTER = 'PY_GAME_ROSTER_INDEX_V1';
 const CACHE_KEY_ROSTER_REFRESH_LOCK = 'PY_GAME_ROSTER_REFRESH_COOLDOWN';
 const CACHE_KEY_ALL_UNITS = 'PY_GAME_ALL_UNITS_V1';
 const CACHE_KEY_TEACHER_TOKEN_PREFIX = 'PY_TEACHER_TOK_';
-const FRONTEND_GITHUB_PAGES_URL = 'https://oldtall99.github.io/Python-games/';
+const FRONTEND_HOMEPAGE_URL = 'https://python-games-coral.vercel.app/';
 const DEFAULT_TEACHER_PWD = '1234';
 const PROP_SPREADSHEET_ID = 'PYTHON_GAME_SPREADSHEET_ID';
 const PROP_MIGRATION_DONE = 'PY_GAME_SCORE_MIGRATION_V2';
@@ -164,9 +164,9 @@ function doGet(e) {
     'a.btn{display:inline-block;margin-top:16px;padding:12px 24px;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:800;text-decoration:none;font-size:1.05rem;}' +
     'a.btn:hover{background:#7dd3fc;}</style></head><body>' +
     '<div class="box"><h2 style="margin-top:0;color:#38bdf8;">🐍 Python 邏輯解碼任務</h2>' +
-    '<p style="color:#cbd5e1;line-height:1.7;">本網站已升級為高速前後端分離架構（GitHub Pages 前端＋GAS 雲端後端 API），請點擊下方按鈕前往新版網址！</p>' +
-    '<a class="btn" href="' + FRONTEND_GITHUB_PAGES_URL + '" target="_top" rel="noopener">🚀 前往 Python 邏輯解碼任務網站</a>' +
-    '<p style="font-size:0.84rem;color:#94a3b8;margin-top:16px;word-break:break-all;">' + FRONTEND_GITHUB_PAGES_URL + '</p></div></body></html>';
+    '<p style="color:#cbd5e1;line-height:1.7;">本網站已升級為高速前後端分離架構（Vercel 靜態前端＋GAS 雲端後端 API），請點擊下方按鈕前往新版首頁！</p>' +
+    '<a class="btn" href="' + FRONTEND_HOMEPAGE_URL + '" target="_top" rel="noopener">🚀 前往 Python 邏輯解碼任務網站</a>' +
+    '<p style="font-size:0.84rem;color:#94a3b8;margin-top:16px;word-break:break-all;">' + FRONTEND_HOMEPAGE_URL + '</p></div></body></html>';
 
   return HtmlService.createHtmlOutput(redirectHtml)
     .setTitle('Python 邏輯解碼任務｜國三資訊課')
