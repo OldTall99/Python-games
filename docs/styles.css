@@ -1,5 +1,4 @@
-  <style>
-    :root {
+:root {
       --bg: #0f172a;
       --bg-soft: #162038;
       --panel: #1e293b;
@@ -1273,4 +1272,3 @@
       text-align: center;
     }
     .hidden { display: none !important; }
-  </style>

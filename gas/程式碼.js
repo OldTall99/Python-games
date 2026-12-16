@@ -11,6 +11,8 @@ const CACHE_KEY_SHEETS_INIT = 'PY_GAME_SHEETS_INIT_V2';
 const CACHE_KEY_ROSTER = 'PY_GAME_ROSTER_INDEX_V1';
 const CACHE_KEY_ROSTER_REFRESH_LOCK = 'PY_GAME_ROSTER_REFRESH_COOLDOWN';
 const CACHE_KEY_ALL_UNITS = 'PY_GAME_ALL_UNITS_V1';
+const CACHE_KEY_TEACHER_TOKEN_PREFIX = 'PY_TEACHER_TOK_';
+const FRONTEND_GITHUB_PAGES_URL = 'https://oldtall99.github.io/Python-games/';
 const DEFAULT_TEACHER_PWD = '1234';
 const PROP_SPREADSHEET_ID = 'PYTHON_GAME_SPREADSHEET_ID';
 const PROP_MIGRATION_DONE = 'PY_GAME_SCORE_MIGRATION_V2';
@@ -33,9 +35,22 @@ function safeCachePut(cache, key, valueStr, ttlSeconds) {
 }
 
 /**
- * 取得綁定的 Google 試算表（優先連線指定的試算表 ID，確保題庫與成績集中寫入同一份試算表）
+ * 取得綁定的 Google 試算表（優先讀取 ScriptProperties，其次連線預設試算表 ID）
  */
 function getOrCreateSpreadsheet() {
+  const props = PropertiesService.getScriptProperties();
+  const savedId = props.getProperty(PROP_SPREADSHEET_ID);
+  if (savedId) {
+    try {
+      const existingSs = SpreadsheetApp.openById(savedId);
+      if (existingSs) {
+        return existingSs;
+      }
+    } catch (e) {
+      Logger.log('Saved spreadsheet warning: ' + e.message);
+    }
+  }
+
   if (TARGET_SPREADSHEET_ID) {
     try {
       const targetSs = SpreadsheetApp.openById(TARGET_SPREADSHEET_ID);
@@ -52,35 +67,84 @@ function getOrCreateSpreadsheet() {
     return activeSs;
   }
 
-  const props = PropertiesService.getScriptProperties();
-  const savedId = props.getProperty(PROP_SPREADSHEET_ID);
-  if (savedId) {
-    try {
-      const existingSs = SpreadsheetApp.openById(savedId);
-      if (existingSs) {
-        return existingSs;
-      }
-    } catch (e) {
-      Logger.log('Saved spreadsheet not accessible, creating a new one: ' + e.message);
-    }
-  }
-
   const newSs = SpreadsheetApp.create('國三Python互動學習遊戲_題庫與成績');
   props.setProperty(PROP_SPREADSHEET_ID, newSs.getId());
   return newSs;
 }
 
 /**
- * 供 HTML 模板載入拆分後的子檔案（Styles / PythonEngine / StudentGame / TeacherAdmin）
+ * 內部共用：輸出標準 JSON 回應（支援跨網域 GitHub Pages 讀取）
  */
-function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+function jsonResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
- * Web App 進入點（使用 Template 載入模組化前端，並以快取旗標避免重複掃描試算表）
+ * 內部共用：受控 API 白名單路由（禁止動態呼叫未授權全域函式）
+ */
+function dispatchApiAction_(action, args) {
+  const a = Array.isArray(args) ? args : [];
+  switch (String(action || '').trim()) {
+    case 'health':
+      return { ok: true, service: 'Python Logic Challenge GAS API', version: '3.0', timestamp: new Date().toISOString() };
+    case 'getGameConfig':
+      return getGameConfig();
+    case 'getStudentUnitPortal':
+      return getStudentUnitPortal(a[0], a[1]);
+    case 'verifyStudentLogin':
+      return verifyStudentLogin(a[0], a[1]);
+    case 'submitStudentResult':
+      return submitStudentResult(a[0]);
+    case 'verifyTeacherPassword':
+      return verifyTeacherPassword(a[0]);
+    case 'getAllUnitsData':
+      return getAllUnitsData(a[0], a[1]);
+    case 'saveTeacherConfig':
+      return saveTeacherConfig(a[0], a[1], a[2]);
+    case 'getTeacherScoresReport':
+      return getTeacherScoresReport(a[0]);
+    case 'getTeacherAiKeyStatus':
+      return getTeacherAiKeyStatus(a[0]);
+    case 'saveTeacherGeminiApiKey':
+      return saveTeacherGeminiApiKey(a[0], a[1]);
+    case 'runTeacherAiAdjustServer':
+      return runTeacherAiAdjustServer(a[0], a[1]);
+    default:
+      return { success: false, errorCode: 'UNKNOWN_ACTION', message: '未支援的 API 動作：' + String(action || '') };
+  }
+}
+
+/**
+ * Web App POST 進入點（供 GitHub Pages 前端以 text/plain;charset=utf-8 呼叫，避免 CORS Preflight）
+ */
+function doPost(e) {
+  try {
+    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const req = JSON.parse(rawBody);
+    const result = dispatchApiAction_(req.action, req.args);
+    return jsonResponse_({ ok: true, data: result });
+  } catch (err) {
+    Logger.log('doPost error: ' + err.message);
+    return jsonResponse_({ ok: false, error: '後端 API 處理失敗：' + err.message });
+  }
+}
+
+/**
+ * Web App GET 進入點（?action=health 或 ?action=getGameConfig 回傳 JSON；直接開網址則導引至 GitHub Pages 前端）
  */
 function doGet(e) {
+  const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).trim() : '';
+  if (action === 'health' || action === 'getGameConfig') {
+    try {
+      const data = dispatchApiAction_(action, []);
+      return jsonResponse_({ ok: true, data: data });
+    } catch (err) {
+      return jsonResponse_({ ok: false, error: err.message });
+    }
+  }
+
   try {
     const cache = CacheService.getScriptCache();
     if (!cache.get(CACHE_KEY_SHEETS_INIT)) {
@@ -90,11 +154,23 @@ function doGet(e) {
   } catch (err) {
     Logger.log('doGet init warning: ' + err.message);
   }
-  return HtmlService.createTemplateFromFile('Index')
-    .evaluate()
+
+  const redirectHtml =
+    '<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>Python 邏輯解碼任務｜前往新版網站</title>' +
+    '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;font-family:"Microsoft JhengHei",sans-serif;padding:20px;}' +
+    '.box{max-width:520px;background:#1e293b;border:1.5px solid #38bdf8;border-radius:16px;padding:28px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.45);}' +
+    'a.btn{display:inline-block;margin-top:16px;padding:12px 24px;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:800;text-decoration:none;font-size:1.05rem;}' +
+    'a.btn:hover{background:#7dd3fc;}</style></head><body>' +
+    '<div class="box"><h2 style="margin-top:0;color:#38bdf8;">🐍 Python 邏輯解碼任務</h2>' +
+    '<p style="color:#cbd5e1;line-height:1.7;">本網站已升級為高速前後端分離架構（GitHub Pages 前端＋GAS 雲端後端 API），請點擊下方按鈕前往新版網址！</p>' +
+    '<a class="btn" href="' + FRONTEND_GITHUB_PAGES_URL + '" target="_top" rel="noopener">🚀 前往 Python 邏輯解碼任務網站</a>' +
+    '<p style="font-size:0.84rem;color:#94a3b8;margin-top:16px;word-break:break-all;">' + FRONTEND_GITHUB_PAGES_URL + '</p></div></body></html>';
+
+  return HtmlService.createHtmlOutput(redirectHtml)
     .setTitle('Python 邏輯解碼任務｜國三資訊課')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 /**
@@ -669,14 +745,23 @@ function getGameConfig() {
 }
 
 /**
- * 內部共用：驗證教師管理密碼（以底線結尾避免直接暴露給 google.script.run）
+ * 內部共用：驗證教師管理憑證（支援 60 分鐘有效 Session Token 或教師管理密碼）
  */
-function verifyTeacherPasswordInternal_(ss, password) {
+function verifyTeacherPasswordInternal_(ss, credential) {
+  const input = String(credential == null ? '' : credential).trim();
+  if (!input) return false;
+
+  // 1. 優先檢查限時 Session Token（由 verifyTeacherPassword 核發，避免每次請求重傳明碼密碼）
+  const cache = CacheService.getScriptCache();
+  if (cache.get(CACHE_KEY_TEACHER_TOKEN_PREFIX + input) === '1') {
+    return true;
+  }
+
+  // 2. 比對試算表 B2 教師管理密碼
   const sheet = ss.getSheetByName(SHEET_CONFIG);
   if (!sheet) return false;
   const storedPwd = String(sheet.getRange('B2').getValue()).trim();
-  const inputPwd = String(password == null ? '' : password).trim();
-  return Boolean(storedPwd) && inputPwd === storedPwd;
+  return Boolean(storedPwd) && input === storedPwd;
 }
 
 /**
@@ -1206,14 +1291,16 @@ function getStudentUnitPortal(classSeat, studentId) {
 }
 
 /**
- * 教師進入後台前驗證密碼
+ * 教師進入後台前驗證密碼（通過後核發 60 分鐘限時 Session Token）
  */
 function verifyTeacherPassword(password) {
   try {
     initSheetsIfNeeded();
     const ss = getOrCreateSpreadsheet();
     if (verifyTeacherPasswordInternal_(ss, password)) {
-      return { success: true };
+      const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+      safeCachePut(CacheService.getScriptCache(), CACHE_KEY_TEACHER_TOKEN_PREFIX + token, '1', 3600);
+      return { success: true, token: token };
     }
     return { success: false, message: '密碼錯誤，請重新輸入！' };
   } catch (err) {

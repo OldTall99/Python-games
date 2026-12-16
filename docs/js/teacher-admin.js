@@ -1,4 +1,3 @@
-<script>
 /* ================= 教師後台管理、3 年級成績報表與 AI 調題介面 ================= */
   /* ================= 教師密碼前置驗證、單元下拉切換與預覽模式 ================= */
 
@@ -42,7 +41,7 @@
       return;
     }
 
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       if (pwdInput.trim() === '1234') {
         isTeacherAuthenticated = true;
         verifiedTeacherPwd = pwdInput.trim();
@@ -65,39 +64,37 @@
       btn.disabled = false;
       btn.textContent = '驗證並進入後台 ➔';
       showInlineError(msgEl, '⚠️ 雲端教師驗證連線逾時，無法確認密碼，請稍後再試或檢查網路／部署狀態！');
-    }, 12000);
+    }, 15000);
 
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (verifyDone) return;
-        verifyDone = true;
-        clearTimeout(verifyTimeout);
-        btn.disabled = false;
-        btn.textContent = '驗證並進入後台 ➔';
-        if (res && res.success) {
-          isTeacherAuthenticated = true;
-          verifiedTeacherPwd = pwdInput.trim();
-          hideAllViews();
-          document.getElementById('teacher-view').classList.remove('hidden');
-          reloadLatestCodeInTeacher();
-        } else {
-          showInlineError(msgEl, (res && res.message) || '密碼錯誤，請重新輸入！');
-        }
-      })
-      .withFailureHandler(function(err) {
-        if (verifyDone) return;
-        verifyDone = true;
-        clearTimeout(verifyTimeout);
-        btn.disabled = false;
-        btn.textContent = '驗證並進入後台 ➔';
-        showInlineError(msgEl, '驗證發生錯誤：' + err.message);
-      })
-      .verifyTeacherPassword(pwdInput);
+    gasApiCall('verifyTeacherPassword', [pwdInput], function(res) {
+      if (verifyDone) return;
+      verifyDone = true;
+      clearTimeout(verifyTimeout);
+      btn.disabled = false;
+      btn.textContent = '驗證並進入後台 ➔';
+      if (res && res.success) {
+        isTeacherAuthenticated = true;
+        // 優先保存 GAS 核發的 60 分鐘限時 Session Token，避免後續請求重複傳送明碼密碼
+        verifiedTeacherPwd = (res.token && String(res.token).trim()) ? String(res.token).trim() : pwdInput.trim();
+        hideAllViews();
+        document.getElementById('teacher-view').classList.remove('hidden');
+        reloadLatestCodeInTeacher();
+      } else {
+        showInlineError(msgEl, (res && res.message) || '密碼錯誤，請重新輸入！');
+      }
+    }, function(err) {
+      if (verifyDone) return;
+      verifyDone = true;
+      clearTimeout(verifyTimeout);
+      btn.disabled = false;
+      btn.textContent = '驗證並進入後台 ➔';
+      showInlineError(msgEl, '驗證發生錯誤：' + err.message);
+    }, 15000);
   }
 
   function reloadLatestCodeInTeacher() {
     const msgBox = document.getElementById('t-msg');
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       if (!allUnitsMap[gameConfig.unitTitle]) {
         allUnitsMap[gameConfig.unitTitle] = JSON.parse(JSON.stringify(gameConfig));
       }
@@ -108,34 +105,31 @@
       return;
     }
     refreshServerAiKeyStatus();
-    google.script.run
-      .withSuccessHandler(function(data) {
-        if (data && data.authFailed) {
-          showInlineError(msgBox, data.message || '教師密碼驗證失效，請重新登入！');
-          return;
-        }
-        if (data && data.units && Object.keys(data.units).length > 0) {
-          allUnitsMap = data.units;
-          activeStudentUnitTitle = data.activeUnitTitle || Object.keys(data.units)[0];
-          const targetCfg = allUnitsMap[activeStudentUnitTitle] || Object.values(data.units)[0];
-          gameConfig = JSON.parse(JSON.stringify(targetCfg));
-          document.getElementById('header-unit').textContent = gameConfig.unitTitle || 'Python 邏輯解碼任務';
-          renderStageInstructionsToGameUI(gameConfig);
-          renderTeacherUnitDropdown(targetCfg.unitTitle);
-          initTeacherForm(targetCfg);
-          document.getElementById('t-unit-status').textContent =
-            '📂 已從試算表工作表載入「' + targetCfg.unitTitle + '」的程式碼與四關題目設計（共 ' + Object.keys(allUnitsMap).length + ' 個已存單元）。';
-          msgBox.classList.add('hidden');
-        } else {
-          renderTeacherUnitDropdown(gameConfig.unitTitle);
-          initTeacherForm(gameConfig);
-        }
-      })
-      .withFailureHandler(function() {
+    gasApiCall('getAllUnitsData', [verifiedTeacherPwd, true], function(data) {
+      if (data && data.authFailed) {
+        showInlineError(msgBox, data.message || '教師登入逾時或驗證失效，請重新登入！');
+        return;
+      }
+      if (data && data.units && Object.keys(data.units).length > 0) {
+        allUnitsMap = data.units;
+        activeStudentUnitTitle = data.activeUnitTitle || Object.keys(data.units)[0];
+        const targetCfg = allUnitsMap[activeStudentUnitTitle] || Object.values(data.units)[0];
+        gameConfig = JSON.parse(JSON.stringify(targetCfg));
+        document.getElementById('header-unit').textContent = gameConfig.unitTitle || 'Python 邏輯解碼任務';
+        renderStageInstructionsToGameUI(gameConfig);
+        renderTeacherUnitDropdown(targetCfg.unitTitle);
+        initTeacherForm(targetCfg);
+        document.getElementById('t-unit-status').textContent =
+          '📂 已從試算表工作表載入「' + targetCfg.unitTitle + '」的程式碼與四關題目設計（共 ' + Object.keys(allUnitsMap).length + ' 個已存單元）。';
+        msgBox.classList.add('hidden');
+      } else {
         renderTeacherUnitDropdown(gameConfig.unitTitle);
         initTeacherForm(gameConfig);
-      })
-      .getAllUnitsData(verifiedTeacherPwd, true);
+      }
+    }, function() {
+      renderTeacherUnitDropdown(gameConfig.unitTitle);
+      initTeacherForm(gameConfig);
+    }, 20000);
   }
 
   function renderTeacherUnitDropdown(selectedTitle) {
@@ -806,7 +800,7 @@
       btnDraft.textContent = '儲存工作表中...';
     }
 
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       btnPublish.disabled = false;
       btnDraft.disabled = false;
       btnPublish.textContent = '🚀 儲存並發布至全班';
@@ -830,42 +824,39 @@
       return;
     }
 
-    google.script.run
-      .withSuccessHandler(function(res) {
-        btnPublish.disabled = false;
-        btnDraft.disabled = false;
-        btnPublish.textContent = '🚀 儲存並發布至全班';
-        btnDraft.textContent = '💾 僅儲存此單元';
+    gasApiCall('saveTeacherConfig', [verifiedTeacherPwd, newConfig, setAsActive], function(res) {
+      btnPublish.disabled = false;
+      btnDraft.disabled = false;
+      btnPublish.textContent = '🚀 儲存並發布至全班';
+      btnDraft.textContent = '💾 僅儲存此單元';
 
-        msgBox.className = res.success ? 'feedback fb-ok' : 'feedback fb-err';
-        msgBox.textContent = res.message;
-        msgBox.classList.remove('hidden');
+      msgBox.className = res.success ? 'feedback fb-ok' : 'feedback fb-err';
+      msgBox.textContent = res.message;
+      msgBox.classList.remove('hidden');
 
-        if (res.success) {
-          if (res.units) allUnitsMap = res.units;
-          else allUnitsMap[newConfig.unitTitle] = JSON.parse(JSON.stringify(newConfig));
+      if (res.success) {
+        if (res.units) allUnitsMap = res.units;
+        else allUnitsMap[newConfig.unitTitle] = JSON.parse(JSON.stringify(newConfig));
 
-          if (res.activeUnitTitle) activeStudentUnitTitle = res.activeUnitTitle;
-          else if (setAsActive) activeStudentUnitTitle = newConfig.unitTitle;
+        if (res.activeUnitTitle) activeStudentUnitTitle = res.activeUnitTitle;
+        else if (setAsActive) activeStudentUnitTitle = newConfig.unitTitle;
 
-          if (setAsActive) {
-            gameConfig = JSON.parse(JSON.stringify(newConfig));
-            document.getElementById('header-unit').textContent = newConfig.unitTitle;
-            renderStageInstructionsToGameUI(newConfig);
-          }
-          renderTeacherUnitDropdown(newConfig.unitTitle);
-          document.getElementById('t-unit-status').textContent =
-            '📂 已建立「題庫_' + newConfig.unitTitle + '」與「成績_' + newConfig.unitTitle + '」獨立工作表（共 ' + Object.keys(allUnitsMap).length + ' 個已存單元）。';
+        if (setAsActive) {
+          gameConfig = JSON.parse(JSON.stringify(newConfig));
+          document.getElementById('header-unit').textContent = newConfig.unitTitle;
+          renderStageInstructionsToGameUI(newConfig);
         }
-      })
-      .withFailureHandler(function(err) {
-        btnPublish.disabled = false;
-        btnDraft.disabled = false;
-        btnPublish.textContent = '🚀 儲存並發布至全班';
-        btnDraft.textContent = '💾 僅儲存此單元';
-        showInlineError(msgBox, '儲存失敗：' + err.message);
-      })
-      .saveTeacherConfig(verifiedTeacherPwd, newConfig, setAsActive);
+        renderTeacherUnitDropdown(newConfig.unitTitle);
+        document.getElementById('t-unit-status').textContent =
+          '📂 已建立「題庫_' + newConfig.unitTitle + '」與「成績_' + newConfig.unitTitle + '」獨立工作表（共 ' + Object.keys(allUnitsMap).length + ' 個已存單元）。';
+      }
+    }, function(err) {
+      btnPublish.disabled = false;
+      btnDraft.disabled = false;
+      btnPublish.textContent = '🚀 儲存並發布至全班';
+      btnDraft.textContent = '💾 僅儲存此單元';
+      showInlineError(msgBox, '儲存失敗：' + err.message);
+    }, 25000);
   }
 
   /* ================= 教師後台：各班學生成績確認總覽 ================= */
@@ -941,7 +932,7 @@
       refreshBtn.textContent = '🔄 讀取中...';
     }
 
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       if (refreshBtn) {
         refreshBtn.disabled = false;
         refreshBtn.textContent = '🔄 重新整理成績';
@@ -954,7 +945,7 @@
       onScoreUnitFilterChange();
       if (msgBox) {
         msgBox.className = 'feedback fb-ok';
-        msgBox.textContent = '💻 本機預覽模式：目前顯示本機測試成績（部署至 GAS 後將直接讀取 Google 試算表各班成績與名單）。';
+        msgBox.textContent = '💻 本機預覽模式：目前顯示本機測試成績（連線雲端 API 後將直接讀取 Google 試算表各班成績與名單）。';
         msgBox.classList.remove('hidden');
       }
       return;
@@ -975,80 +966,77 @@
       populateScoreUnitFilter(activeStudentUnitTitle || teacherScoresUnitTitles[0]);
       onScoreUnitFilterChange();
       showInlineError(msgBox, '⚠️ 讀取雲端成績逾時，已先載入目前單元選單；請稍後點擊「🔄 重新整理成績」重試。');
-    }, 15000);
+    }, 20000);
 
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (loadDone) return;
-        loadDone = true;
-        clearTimeout(loadTimeout);
-        if (refreshBtn) {
-          refreshBtn.disabled = false;
-          refreshBtn.textContent = '🔄 重新整理成績';
-        }
+    gasApiCall('getTeacherScoresReport', [verifiedTeacherPwd], function(res) {
+      if (loadDone) return;
+      loadDone = true;
+      clearTimeout(loadTimeout);
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '🔄 重新整理成績';
+      }
 
-        if (!res || !res.success) {
-          const localData = buildFallbackScoresFromLocal();
-          teacherScoresUnitTitles = localData.unitTitles;
-          teacherScoresAllRecords = localData.records;
-          teacherScoresRoster = [];
-          populateScoreUnitFilter(activeStudentUnitTitle || teacherScoresUnitTitles[0]);
-          onScoreUnitFilterChange();
-          showInlineError(msgBox, (res && res.message) || '⚠️ 讀取學生成績失敗，請確認已將最新 Code.gs 重新部署為新版本！');
-          return;
-        }
-
-        const mergedUnitSet = new Set(Object.keys(allUnitsMap));
-        (res.unitTitles || []).forEach(function(u) { if (u) mergedUnitSet.add(u); });
-        teacherScoresUnitTitles = Array.from(mergedUnitSet);
-        // 教師成績頁面僅保留 3 開頭（3 年級）班級
-        teacherScoresAllRecords = (Array.isArray(res.records) ? res.records : []).filter(function(r) {
-          return isGrade3ClassSeat(r.classSeat);
-        });
-        teacherScoresRoster = (Array.isArray(res.rosterStudents) ? res.rosterStudents : []).filter(function(st) {
-          return isGrade3ClassSeat(st.classSeat);
-        });
-
-        if (sheetBtn) {
-          if (res.spreadsheetUrl) {
-            sheetBtn.href = res.spreadsheetUrl;
-            sheetBtn.classList.remove('hidden');
-          } else {
-            sheetBtn.classList.add('hidden');
-          }
-        }
-
-        const preferredUnit = res.activeUnitTitle || activeStudentUnitTitle || teacherScoresUnitTitles[0] || 'ALL';
-        populateScoreUnitFilter(preferredUnit);
-        onScoreUnitFilterChange();
-
-        if (msgBox) {
-          if (isRefresh) {
-            msgBox.className = 'feedback fb-ok';
-            msgBox.textContent = '✅ 已同步最新各班學生成績（共 ' + teacherScoresAllRecords.length + ' 筆成績紀錄、名單 ' + teacherScoresRoster.length + ' 人）！';
-            msgBox.classList.remove('hidden');
-          } else {
-            msgBox.classList.add('hidden');
-          }
-        }
-      })
-      .withFailureHandler(function(err) {
-        if (loadDone) return;
-        loadDone = true;
-        clearTimeout(loadTimeout);
-        if (refreshBtn) {
-          refreshBtn.disabled = false;
-          refreshBtn.textContent = '🔄 重新整理成績';
-        }
+      if (!res || !res.success) {
         const localData = buildFallbackScoresFromLocal();
         teacherScoresUnitTitles = localData.unitTitles;
         teacherScoresAllRecords = localData.records;
         teacherScoresRoster = [];
         populateScoreUnitFilter(activeStudentUnitTitle || teacherScoresUnitTitles[0]);
         onScoreUnitFilterChange();
-        showInlineError(msgBox, '讀取學生成績發生錯誤：' + err.message);
-      })
-      .getTeacherScoresReport(verifiedTeacherPwd);
+        showInlineError(msgBox, (res && res.message) || '⚠️ 讀取學生成績失敗，請確認 GAS 後端已更新部署版本！');
+        return;
+      }
+
+      const mergedUnitSet = new Set(Object.keys(allUnitsMap));
+      (res.unitTitles || []).forEach(function(u) { if (u) mergedUnitSet.add(u); });
+      teacherScoresUnitTitles = Array.from(mergedUnitSet);
+      // 教師成績頁面僅保留 3 開頭（3 年級）班級
+      teacherScoresAllRecords = (Array.isArray(res.records) ? res.records : []).filter(function(r) {
+        return isGrade3ClassSeat(r.classSeat);
+      });
+      teacherScoresRoster = (Array.isArray(res.rosterStudents) ? res.rosterStudents : []).filter(function(st) {
+        return isGrade3ClassSeat(st.classSeat);
+      });
+
+      if (sheetBtn) {
+        if (res.spreadsheetUrl) {
+          sheetBtn.href = res.spreadsheetUrl;
+          sheetBtn.classList.remove('hidden');
+        } else {
+          sheetBtn.classList.add('hidden');
+        }
+      }
+
+      const preferredUnit = res.activeUnitTitle || activeStudentUnitTitle || teacherScoresUnitTitles[0] || 'ALL';
+      populateScoreUnitFilter(preferredUnit);
+      onScoreUnitFilterChange();
+
+      if (msgBox) {
+        if (isRefresh) {
+          msgBox.className = 'feedback fb-ok';
+          msgBox.textContent = '✅ 已同步最新各班學生成績（共 ' + teacherScoresAllRecords.length + ' 筆成績紀錄、名單 ' + teacherScoresRoster.length + ' 人）！';
+          msgBox.classList.remove('hidden');
+        } else {
+          msgBox.classList.add('hidden');
+        }
+      }
+    }, function(err) {
+      if (loadDone) return;
+      loadDone = true;
+      clearTimeout(loadTimeout);
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '🔄 重新整理成績';
+      }
+      const localData = buildFallbackScoresFromLocal();
+      teacherScoresUnitTitles = localData.unitTitles;
+      teacherScoresAllRecords = localData.records;
+      teacherScoresRoster = [];
+      populateScoreUnitFilter(activeStudentUnitTitle || teacherScoresUnitTitles[0]);
+      onScoreUnitFilterChange();
+      showInlineError(msgBox, '讀取學生成績發生錯誤：' + err.message);
+    }, 20000);
   }
 
   function populateScoreUnitFilter(preferredUnit) {
@@ -1437,8 +1425,8 @@
   }
 
   function saveOptionalAiApiKey(val) {
-    // 僅在非 GAS 的本機預覽環境暫存於 localStorage；GAS 正式環境由伺服器端安全保管
-    if (typeof google !== 'undefined' && google.script && google.script.run) return;
+    // 僅在離線本機預覽環境暫存於 localStorage；正式環境由 GAS 伺服器端安全保管
+    if (isCloudBackendEnabled()) return;
     try {
       const trimmed = String(val || '').trim();
       if (trimmed) localStorage.setItem('PY_GAME_GEMINI_KEY', trimmed);
@@ -1452,9 +1440,9 @@
     const clearBtn = document.getElementById('btn-clear-ai-key');
     if (!statusEl) return;
 
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       statusEl.style.color = '#bae6fd';
-      statusEl.textContent = '💻 本機預覽模式：可直接在下方輸入 Gemini API Key 測試（部署至 GAS 後會改由伺服器端安全儲存）。';
+      statusEl.textContent = '💻 本機預覽模式：可直接在下方輸入 Gemini API Key 測試（正式網頁會改由 GAS 伺服器端安全儲存）。';
       if (saveBtn) saveBtn.classList.add('hidden');
       if (clearBtn) clearBtn.classList.add('hidden');
       return;
@@ -1462,23 +1450,20 @@
 
     if (saveBtn) saveBtn.classList.remove('hidden');
     if (clearBtn) clearBtn.classList.remove('hidden');
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (res && res.success) {
-          if (res.hasServerKey) {
-            statusEl.style.color = '#86efac';
-            statusEl.textContent = '✅ 伺服器端已安全儲存 Gemini API Key（' + res.maskedKey + '），可直接點選「AI 調整題目」。';
-          } else {
-            statusEl.style.color = '#fde68a';
-            statusEl.textContent = '⚠️ 伺服器端尚未設定 Gemini API Key，請貼上金鑰後按「💾 安全儲存至伺服器」。';
-          }
+    gasApiCall('getTeacherAiKeyStatus', [verifiedTeacherPwd], function(res) {
+      if (res && res.success) {
+        if (res.hasServerKey) {
+          statusEl.style.color = '#86efac';
+          statusEl.textContent = '✅ 伺服器端已安全儲存 Gemini API Key（' + res.maskedKey + '），可直接點選「AI 調整題目」。';
+        } else {
+          statusEl.style.color = '#fde68a';
+          statusEl.textContent = '⚠️ 伺服器端尚未設定 Gemini API Key，請貼上金鑰後按「💾 安全儲存至伺服器」。';
         }
-      })
-      .withFailureHandler(function() {
-        statusEl.style.color = '#fca5a5';
-        statusEl.textContent = '⚠️ 無法檢查伺服器端 API Key 狀態（請確認已更新 GAS 部署版本）。';
-      })
-      .getTeacherAiKeyStatus(verifiedTeacherPwd);
+      }
+    }, function() {
+      statusEl.style.color = '#fca5a5';
+      statusEl.textContent = '⚠️ 無法檢查伺服器端 API Key 狀態（請確認 GAS 後端已更新部署版本）。';
+    }, 15000);
   }
 
   function saveServerAiApiKey() {
@@ -1491,7 +1476,7 @@
       showInlineError(aiMsg, '⚠️ 請先輸入 Gemini API Key（AIza...）再點選儲存；若要移除請按「🗑️ 清除金鑰」。');
       return;
     }
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       saveOptionalAiApiKey(keyVal);
       aiMsg.className = 'feedback fb-ok';
       aiMsg.textContent = '💻 已於本機預覽暫存 API Key。';
@@ -1500,68 +1485,59 @@
     }
 
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '儲存中...'; }
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 安全儲存至伺服器'; }
-        if (res && res.success) {
-          if (keyInputEl) keyInputEl.value = '';
-          aiMsg.className = 'feedback fb-ok';
-          aiMsg.textContent = res.message;
-          aiMsg.classList.remove('hidden');
-          refreshServerAiKeyStatus();
-        } else {
-          showInlineError(aiMsg, (res && res.message) || '儲存 API Key 失敗！');
-        }
-      })
-      .withFailureHandler(function(err) {
-        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 安全儲存至伺服器'; }
-        showInlineError(aiMsg, '儲存 API Key 發生錯誤：' + err.message);
-      })
-      .saveTeacherGeminiApiKey(verifiedTeacherPwd, keyVal);
+    gasApiCall('saveTeacherGeminiApiKey', [verifiedTeacherPwd, keyVal], function(res) {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 安全儲存至伺服器'; }
+      if (res && res.success) {
+        if (keyInputEl) keyInputEl.value = '';
+        aiMsg.className = 'feedback fb-ok';
+        aiMsg.textContent = res.message;
+        aiMsg.classList.remove('hidden');
+        refreshServerAiKeyStatus();
+      } else {
+        showInlineError(aiMsg, (res && res.message) || '儲存 API Key 失敗！');
+      }
+    }, function(err) {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 安全儲存至伺服器'; }
+      showInlineError(aiMsg, '儲存 API Key 發生錯誤：' + err.message);
+    }, 15000);
   }
 
   function clearServerAiApiKey() {
     const keyInputEl = document.getElementById('t-ai-apikey');
     const aiMsg = document.getElementById('t-ai-msg');
     if (keyInputEl) keyInputEl.value = '';
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       saveOptionalAiApiKey('');
       aiMsg.className = 'feedback fb-ok';
       aiMsg.textContent = '🗑️ 已清除本機預覽暫存的 API Key。';
       aiMsg.classList.remove('hidden');
       return;
     }
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (res && res.success) {
-          aiMsg.className = 'feedback fb-ok';
-          aiMsg.textContent = res.message;
-          aiMsg.classList.remove('hidden');
-          refreshServerAiKeyStatus();
-        } else {
-          showInlineError(aiMsg, (res && res.message) || '清除 API Key 失敗！');
-        }
-      })
-      .withFailureHandler(function(err) {
-        showInlineError(aiMsg, '清除 API Key 發生錯誤：' + err.message);
-      })
-      .saveTeacherGeminiApiKey(verifiedTeacherPwd, '');
+    gasApiCall('saveTeacherGeminiApiKey', [verifiedTeacherPwd, ''], function(res) {
+      if (res && res.success) {
+        aiMsg.className = 'feedback fb-ok';
+        aiMsg.textContent = res.message;
+        aiMsg.classList.remove('hidden');
+        refreshServerAiKeyStatus();
+      } else {
+        showInlineError(aiMsg, (res && res.message) || '清除 API Key 失敗！');
+      }
+    }, function(err) {
+      showInlineError(aiMsg, '清除 API Key 發生錯誤：' + err.message);
+    }, 15000);
   }
 
   function invokeServerGeminiAdjust(payload) {
     return new Promise(function(resolve, reject) {
-      google.script.run
-        .withSuccessHandler(function(res) {
-          if (res && res.success && res.rawText) {
-            resolve(res.rawText);
-          } else {
-            reject(new Error((res && res.message) || '伺服器呼叫 Gemini AI 失敗'));
-          }
-        })
-        .withFailureHandler(function(err) {
-          reject(new Error(err && err.message ? err.message : '伺服器呼叫失敗'));
-        })
-        .runTeacherAiAdjustServer(verifiedTeacherPwd, payload);
+      gasApiCall('runTeacherAiAdjustServer', [verifiedTeacherPwd, payload], function(res) {
+        if (res && res.success && res.rawText) {
+          resolve(res.rawText);
+        } else {
+          reject(new Error((res && res.message) || '伺服器呼叫 Gemini AI 失敗'));
+        }
+      }, function(err) {
+        reject(new Error(err && err.message ? err.message : '伺服器呼叫失敗'));
+      }, 60000);
     });
   }
 
@@ -1836,7 +1812,7 @@
 
     try {
       let rawText = '';
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
+      if (isCloudBackendEnabled()) {
         rawText = await invokeServerGeminiAdjust(payload);
       } else {
         const keyInputEl = document.getElementById('t-ai-apikey');
@@ -1996,5 +1972,3 @@
     }
     lastBeforeAiSnapshot = null;
   }
-
-</script>

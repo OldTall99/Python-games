@@ -1,4 +1,3 @@
-<script>
 /* ================= Python 語法解析、運算式直譯、追蹤與迷宮模擬引擎 ================= */
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -1170,5 +1169,3 @@
       steps: selectedSteps
     }, lines.join('\n'));
   }
-
-</script>

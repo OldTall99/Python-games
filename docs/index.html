@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Python 邏輯解碼任務｜國三資訊課</title>
-  <?!= include('Styles'); ?>
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 
@@ -663,9 +663,10 @@
 
 </div>
 
-<?!= include('PythonEngine'); ?>
-<?!= include('StudentGame'); ?>
-<?!= include('TeacherAdmin'); ?>
+<script src="./js/api-client.js"></script>
+<script src="./js/python-engine.js"></script>
+<script src="./js/student-game.js"></script>
+<script src="./js/teacher-admin.js"></script>
 <script>
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bootApp);

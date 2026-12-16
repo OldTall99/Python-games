@@ -1,4 +1,3 @@
-<script>
 /* ================= 學生端狀態管理、登入入口與四階段闖關邏輯 ================= */
   // 各關卡預設文字說明
   const DEFAULT_STAGE_INSTRUCTIONS = {
@@ -464,10 +463,10 @@
     if (appBooted) return;
     appBooted = true;
 
-    const isGasRuntime = (typeof google !== 'undefined' && google.script && google.script.run);
+    const isCloudRuntime = isCloudBackendEnabled();
     try {
-      if (isGasRuntime) {
-        // 正式 GAS 環境改由伺服器端管理金鑰，主動清除舊版殘留於共用電腦瀏覽器的 API Key
+      if (isCloudRuntime) {
+        // 正式雲端環境改由 GAS 伺服器端管理金鑰，主動清除舊版殘留於共用電腦瀏覽器的 API Key
         localStorage.removeItem('PY_GAME_GEMINI_KEY');
       } else {
         const savedKey = localStorage.getItem('PY_GAME_GEMINI_KEY');
@@ -476,8 +475,8 @@
       }
     } catch (e) {}
 
-    // 若處於非 GAS 預覽環境，顯示測試用班級座號與學號方便驗證阻擋與登入效果
-    if (!isGasRuntime) {
+    // 若處於離線／本機預覽環境，顯示測試用班級座號與學號方便驗證阻擋與登入效果
+    if (!isCloudRuntime) {
       const demoHint = document.getElementById('demo-roster-hint');
       if (demoHint) {
         demoHint.innerHTML = '💻 本機預覽測試名單（正式 GAS 環境會直接讀取「2+3年級的名單」）：班級座號 <code>30101</code> ／ 學號 <code>113001</code>，或 <code>20102</code> ／ <code>114002</code>';
@@ -549,7 +548,7 @@
     const helpBox = document.getElementById('cloud-help-box');
     if (!statusBadge) return;
 
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       statusBadge.textContent = '💻 本機預覽模式';
       return;
     }
@@ -566,40 +565,37 @@
       statusBadge.style.borderColor = '#fbbf24';
       statusBadge.style.color = '#fde68a';
       if (helpBox) {
-        helpBox.innerHTML = '💡 <strong>雲端連線逾時提示：</strong>目前以預設題庫運作，你仍可直接開始闖關或進入後台。<br>若為 GAS 正式網頁，請確認：① 瀏覽器未同時登入多個 Google 帳號（建議用無痕視窗開啟）② 已在 Apps Script 建立「新版本」部署並授權試算表權限。';
+        helpBox.innerHTML = '💡 <strong>雲端連線逾時提示：</strong>目前以預設題庫運作，你仍可直接開始闖關或點擊上方狀態列重新連線。<br>若持續逾時，請確認 GAS 後端已部署最新版本且存取權限設為「所有人」。';
         helpBox.classList.remove('hidden');
       }
-    }, 12000);
+    }, 15000);
 
-    google.script.run
-      .withSuccessHandler(function(cfg) {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timeoutId);
-        if (cfg && cfg.code) {
-          gameConfig = cfg;
-          activeStudentUnitTitle = cfg.unitTitle || gameConfig.unitTitle;
-          allUnitsMap[activeStudentUnitTitle] = JSON.parse(JSON.stringify(cfg));
-          applyConfigToUI(cfg);
-        }
-        statusBadge.textContent = '☁️ 已連線雲端題庫';
-        statusBadge.style.borderColor = '#22c55e';
-        statusBadge.style.color = '#86efac';
-        if (helpBox) helpBox.classList.add('hidden');
-      })
-      .withFailureHandler(function(err) {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timeoutId);
-        statusBadge.textContent = '⚠️ 離線備援題庫';
-        statusBadge.style.borderColor = '#f87171';
-        statusBadge.style.color = '#fecaca';
-        if (helpBox && err && err.message) {
-          helpBox.textContent = '⚠️ 雲端讀取失敗（' + err.message + '），已自動切換為本機題庫。';
-          helpBox.classList.remove('hidden');
-        }
-      })
-      .getGameConfig();
+    gasApiCall('getGameConfig', [], function(cfg) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeoutId);
+      if (cfg && cfg.code) {
+        gameConfig = cfg;
+        activeStudentUnitTitle = cfg.unitTitle || gameConfig.unitTitle;
+        allUnitsMap[activeStudentUnitTitle] = JSON.parse(JSON.stringify(cfg));
+        applyConfigToUI(cfg);
+      }
+      statusBadge.textContent = '☁️ 已連線雲端題庫';
+      statusBadge.style.borderColor = '#22c55e';
+      statusBadge.style.color = '#86efac';
+      if (helpBox) helpBox.classList.add('hidden');
+    }, function(err) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeoutId);
+      statusBadge.textContent = '⚠️ 離線備援題庫';
+      statusBadge.style.borderColor = '#f87171';
+      statusBadge.style.color = '#fecaca';
+      if (helpBox && err && err.message) {
+        helpBox.textContent = '⚠️ 雲端讀取失敗（' + err.message + '），已自動切換為本機題庫。';
+        helpBox.classList.remove('hidden');
+      }
+    }, 15000);
   }
 
   /* ================= 工具函式：防盲猜 5 秒冷卻鎖與畫面切換 ================= */
@@ -760,7 +756,7 @@
       refreshBtn.textContent = '🔄 同步中...';
     }
 
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       resetPortalActionButtons(startBtn, refreshBtn);
       const demoSeat = creds.classSeat.replace(/[-－]/g, '');
       const matchedDemo = LOCAL_DEMO_ROSTER[demoSeat];
@@ -795,67 +791,64 @@
       } else if (portalMsg) {
         showInlineError(portalMsg, '⚠️ 雲端同步逾時，請稍後再點擊「🔄 重新整理成績」重試。');
       }
-    }, 15000);
+    }, 20000);
 
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (queryDone) return;
-        queryDone = true;
-        clearTimeout(queryTimeout);
-        resetPortalActionButtons(startBtn, refreshBtn);
+    gasApiCall('getStudentUnitPortal', [creds.classSeat, creds.studentId], function(res) {
+      if (queryDone) return;
+      queryDone = true;
+      clearTimeout(queryTimeout);
+      resetPortalActionButtons(startBtn, refreshBtn);
 
-        if (!res || !res.success) {
-          const errMsg = (res && res.message) || '❌ 學號驗證失敗，請再試一次！';
-          const errCode = (res && res.errorCode) || 'WRONG_STUDENT_ID';
-          if (!isRefresh || (res && res.authFailed)) {
-            studentInfo = {};
-            studentUnitRecords = [];
-            triggerLoginError(errMsg, errCode);
-          } else {
-            showInlineError(portalMsg, errMsg);
-          }
-          return;
-        }
-
-        studentInfo = {
-          classSeat: res.classSeat || creds.classSeat,
-          studentId: creds.studentId,
-          studentName: res.studentName || ''
-        };
-
-        if (res.units && Object.keys(res.units).length > 0) {
-          allUnitsMap = res.units;
-        }
-        if (res.activeUnitTitle) {
-          activeStudentUnitTitle = res.activeUnitTitle;
-        }
-        studentUnitRecords = Array.isArray(res.unitRecords) ? res.unitRecords : buildLocalUnitRecords();
-
-        hideAllViews();
-        document.getElementById('student-portal-view').classList.remove('hidden');
-        if (portalMsg) {
-          if (isRefresh) {
-            portalMsg.className = 'feedback fb-ok';
-            portalMsg.textContent = '✅ 已從 Google 試算表同步最新各單元成績！';
-            portalMsg.classList.remove('hidden');
-          } else {
-            portalMsg.classList.add('hidden');
-          }
-        }
-        renderStudentPortalView();
-      })
-      .withFailureHandler(function(err) {
-        if (queryDone) return;
-        queryDone = true;
-        clearTimeout(queryTimeout);
-        resetPortalActionButtons(startBtn, refreshBtn);
-        if (!isRefresh) {
-          triggerLoginError('⚠️ 驗證學號發生錯誤（' + err.message + '），請再試一次！', 'VERIFY_ERROR');
+      if (!res || !res.success) {
+        const errMsg = (res && res.message) || '❌ 學號驗證失敗，請再試一次！';
+        const errCode = (res && res.errorCode) || 'WRONG_STUDENT_ID';
+        if (!isRefresh || (res && res.authFailed)) {
+          studentInfo = {};
+          studentUnitRecords = [];
+          triggerLoginError(errMsg, errCode);
         } else {
-          showInlineError(portalMsg, '重新整理成績發生錯誤：' + err.message);
+          showInlineError(portalMsg, errMsg);
         }
-      })
-      .getStudentUnitPortal(creds.classSeat, creds.studentId);
+        return;
+      }
+
+      studentInfo = {
+        classSeat: res.classSeat || creds.classSeat,
+        studentId: creds.studentId,
+        studentName: res.studentName || ''
+      };
+
+      if (res.units && Object.keys(res.units).length > 0) {
+        allUnitsMap = res.units;
+      }
+      if (res.activeUnitTitle) {
+        activeStudentUnitTitle = res.activeUnitTitle;
+      }
+      studentUnitRecords = Array.isArray(res.unitRecords) ? res.unitRecords : buildLocalUnitRecords();
+
+      hideAllViews();
+      document.getElementById('student-portal-view').classList.remove('hidden');
+      if (portalMsg) {
+        if (isRefresh) {
+          portalMsg.className = 'feedback fb-ok';
+          portalMsg.textContent = '✅ 已從 Google 試算表同步最新各單元成績！';
+          portalMsg.classList.remove('hidden');
+        } else {
+          portalMsg.classList.add('hidden');
+        }
+      }
+      renderStudentPortalView();
+    }, function(err) {
+      if (queryDone) return;
+      queryDone = true;
+      clearTimeout(queryTimeout);
+      resetPortalActionButtons(startBtn, refreshBtn);
+      if (!isRefresh) {
+        triggerLoginError('⚠️ 驗證學號發生錯誤（' + err.message + '），請再試一次！', 'VERIFY_ERROR');
+      } else {
+        showInlineError(portalMsg, '重新整理成績發生錯誤：' + err.message);
+      }
+    }, 20000);
   }
 
   function buildLocalUnitRecords() {
@@ -2152,7 +2145,7 @@
     btn.disabled = true;
     btn.textContent = '成績與診斷同步中...';
 
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+    if (!isCloudBackendEnabled()) {
       btn.disabled = false;
       btn.textContent = getMazeSubmitBtnLabel();
       const payload = frozenResult.payload;
@@ -2172,28 +2165,25 @@
         weaknessDiagnosis: payload.weaknessDiagnosis
       };
       pendingFinalResult = null;
-      showFinalResultScreen(frozenResult.totalScore, frozenResult.elapsedSeconds, frozenResult.weaknessList, '💻 本機預覽模式：已完成結算（部署至 GAS 後將自動寫入試算表）');
+      showFinalResultScreen(frozenResult.totalScore, frozenResult.elapsedSeconds, frozenResult.weaknessList, '💻 本機預覽模式：已完成結算（連線雲端 API 後將自動寫入試算表）');
       return;
     }
 
-    google.script.run
-      .withSuccessHandler(function(res) {
-        btn.disabled = false;
-        if (res && res.success) {
-          btn.textContent = getMazeSubmitBtnLabel();
-          pendingFinalResult = null;
-          showFinalResultScreen(frozenResult.totalScore, frozenResult.elapsedSeconds, frozenResult.weaknessList, res.message);
-        } else {
-          btn.textContent = '重新上傳成績 ✅';
-          showInlineError(fb, (res && res.message) || '成績寫入失敗，請再試一次！');
-        }
-      })
-      .withFailureHandler(function(err) {
-        btn.disabled = false;
+    gasApiCall('submitStudentResult', [frozenResult.payload], function(res) {
+      btn.disabled = false;
+      if (res && res.success) {
+        btn.textContent = getMazeSubmitBtnLabel();
+        pendingFinalResult = null;
+        showFinalResultScreen(frozenResult.totalScore, frozenResult.elapsedSeconds, frozenResult.weaknessList, res.message);
+      } else {
         btn.textContent = '重新上傳成績 ✅';
-        showInlineError(fb, '上傳失敗：' + err.message);
-      })
-      .submitStudentResult(frozenResult.payload);
+        showInlineError(fb, (res && res.message) || '成績寫入失敗，請再試一次！');
+      }
+    }, function(err) {
+      btn.disabled = false;
+      btn.textContent = '重新上傳成績 ✅';
+      showInlineError(fb, '上傳失敗：' + err.message);
+    }, 25000);
   }
 
   function checkStage4AndSubmit() {
@@ -2322,5 +2312,3 @@
       '各關思考時間：第一關 ' + stageDurations.s1 + ' 秒 ｜ 第二關 ' + stageDurations.s2 + ' 秒 ｜ 第三關 ' + stageDurations.s3 + ' 秒 ｜ 第四關 ' + stageDurations.s4 + ' 秒';
     document.getElementById('sync-status').textContent = statusMessage;
   }
-
-</script>
