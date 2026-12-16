@@ -1,0 +1,14 @@
+# Google Apps Script / clasp local project & auth config
+.clasp.json
+.clasprc.json
+
+# Environment & secrets
+.env
+.env.*
+
+# Node / OS / Editor
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.vscode/

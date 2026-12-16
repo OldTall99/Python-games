@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Python 邏輯解碼任務｜國三資訊課</title>
+  <?!= include('Styles'); ?>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>🐍 Python 邏輯解碼任務</span>
+    <span class="badge" id="header-unit">第 5 週：BMI 健康體位判斷程式</span>
+    <span class="badge" id="cloud-status" style="font-size:0.85rem; cursor:pointer;" title="點擊重新連線雲端題庫" onclick="syncCloudConfig(false)">🔄 準備連線雲端題庫...</span>
+  </div>
+  <div style="display:flex; gap:10px; align-items:center;">
+    <span class="badge badge-timer" id="timer-badge">⏱ 00:00</span>
+    <button type="button" class="btn btn-outline btn-sm" id="btn-teacher-nav" onclick="handleTeacherButtonClick()">👩‍🏫 教師出題後台</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- 1. 學生登入畫面（上方全幅橫幅＋下方登入表單） -->
+  <div id="login-view" class="card">
+    <div class="hero-banner-box">
+      <img
+        id="home-hero-banner"
+        class="hero-banner-img"
+        src="https://lh3.googleusercontent.com/d/1G3U3iNVcetM3HVsyQ7jsiJGFC9u6F4z5"
+        alt="Python 邏輯解碼任務首頁橫幅"
+        onerror="handleHeroBannerError(this)"
+      >
+      <div id="banner-fallback-box" class="hidden" style="padding:28px 20px; text-align:center; background:linear-gradient(135deg, #0f172a, #1e3a8a); color:#e0f2fe;">
+        <div style="font-size:1.7rem; font-weight:900; color:#38bdf8;">🐍 Python 邏輯解碼任務</div>
+        <div style="font-size:0.98rem; color:#cbd5e1; margin-top:6px;">國三資訊課四階段互動程式挑戰</div>
+      </div>
+    </div>
+
+    <div class="login-form-panel">
+      <div class="stage-flow-strip">
+        ① 邏輯填空暖身 ➔ ② 積木縮排重組 ➔ ③ 邏輯詠唱戰 ➔ ④ 機器人迷宮
+      </div>
+
+      <h2 style="margin:0 0 14px; color:var(--primary); font-size:1.45rem; text-align:center;">🚀 登入身分開始闖關</h2>
+
+      <div style="margin-bottom:14px;">
+        <label for="stu-class-seat">班級座號（5 碼數字，例如：30101）</label>
+        <input type="text" id="stu-class-seat" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="請輸入班級座號，例如 30101" oninput="clearLoginFieldError(this)" onkeydown="if(event.key==='Enter'){ const idEl=document.getElementById('stu-student-id'); if(idEl && !idEl.value.trim()){ idEl.focus(); } else { loginStudentPortal(); } }">
+      </div>
+      <div style="margin-bottom:18px;">
+        <label for="stu-student-id">學號（登入驗證密碼）</label>
+        <div class="pwd-input-wrap">
+          <input type="password" id="stu-student-id" maxlength="20" autocomplete="off" placeholder="請輸入學號進行比對" oninput="clearLoginFieldError(this)" onkeydown="if(event.key==='Enter') loginStudentPortal()">
+          <button type="button" class="pwd-toggle-btn" id="btn-toggle-stu-id" title="顯示或隱藏學號" aria-label="顯示或隱藏學號" onclick="toggleStudentIdVisibility()">👁️</button>
+        </div>
+      </div>
+
+      <div id="login-msg" class="feedback fb-err hidden" style="margin-bottom:14px;"></div>
+      <button type="button" class="btn" id="btn-start-game" style="width:100%; padding:14px; font-size:1.1rem;" onclick="loginStudentPortal()">驗證學號並查詢各單元成績 ▶</button>
+      <div id="demo-roster-hint" class="demo-roster-hint hidden"></div>
+      <div id="cloud-help-box" class="hidden" style="margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.45); color:#fde68a; font-size:0.88rem;"></div>
+    </div>
+  </div>
+
+  <!-- 1.5 學生個人各單元成績總覽與關卡選擇畫面 -->
+  <div id="student-portal-view" class="card hidden">
+    <div class="portal-header-bar">
+      <div>
+        <h2 id="portal-student-greeting" style="margin:0; color:var(--primary); font-size:1.45rem;">👋 歡迎回來！</h2>
+        <div style="color:#cbd5e1; font-size:0.96rem; margin-top:4px;">
+          系統已透過「班級座號」與「2+3年級的名單」完成學號驗證並載入各單元最高成績，你可以隨時點擊右側按鈕挑戰本週或過去的關卡！
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-portal" onclick="fetchAndRenderStudentPortal(true)">🔄 重新整理成績</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="logoutStudentPortal()">切換學生 / 返回首頁</button>
+      </div>
+    </div>
+
+    <div class="portal-stats-row" id="portal-stats-row"></div>
+    <div id="portal-sync-msg" class="feedback hidden" style="margin-bottom:16px;"></div>
+    <div id="portal-units-list"></div>
+  </div>
+
+  <!-- 2. 學生闖關主畫面 -->
+  <div id="game-view" class="hidden">
+
+    <!-- 學生端目前挑戰單元導覽列 -->
+    <div id="student-game-topbar" class="student-game-bar hidden">
+      <div id="student-game-identity" style="font-weight:700; color:#e2e8f0; font-size:0.98rem;"></div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="backToStudentPortal()">⬅ 返回各單元成績總覽</button>
+    </div>
+
+    <!-- 教師預覽模式控制列 -->
+    <div id="teacher-preview-banner" class="preview-bar hidden">
+      <div style="font-weight:800; color:#fde68a;">
+        👁️ 教師預覽試玩模式（可點擊下方任一關卡標籤自由跳轉，試玩結束不會寫入學生成績）
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="switchPreviewScenario()">🔄 切換第三關初始變數組</button>
+        <button type="button" class="btn btn-warning btn-sm" onclick="returnToTeacherEditorFromPreview()">🔙 返回教師編輯後台</button>
+      </div>
+    </div>
+
+    <!-- 四階段進度條 -->
+    <div class="stepper">
+      <div class="step active" id="step-tab-1" onclick="handleStepTabClick(1)">第一關：邏輯填空暖身 (20分)</div>
+      <div class="step" id="step-tab-2" onclick="handleStepTabClick(2)">第二關：積木與縮排重組 (30分)</div>
+      <div class="step" id="step-tab-3" onclick="handleStepTabClick(3)">第三關：邏輯詠唱戰 (30分)</div>
+      <div class="step" id="step-tab-4" onclick="handleStepTabClick(4)">第四關：機器人迷宮 (20分)</div>
+    </div>
+
+    <!-- 第一關：關鍵運算與邊界填空（暖身關） -->
+    <div id="stage-1" class="card">
+      <div class="mascot-banner">
+        <div class="mascot-avatar">
+          <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="22" cy="22" r="12" fill="none" stroke="#38bdf8" stroke-width="4"/>
+            <line x1="31" y1="31" x2="42" y2="42" stroke="#fbbf24" stroke-width="4.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="mascot-text" id="stage1-instruction-text">
+          <strong>第一關暖身提示：</strong>先閱讀整段程式碼的流程，再為藍色的下拉選單挑選出正確的 Python 運算子或關鍵字！
+        </div>
+      </div>
+
+      <h3 style="margin-top:0; font-size:1.3rem;">🔍 第一關：關鍵運算與邊界填空（20 分）</h3>
+      <div id="blanks-container" class="code-viewer"></div>
+      <div id="stage1-fb" class="feedback hidden"></div>
+      <div style="margin-top:18px; display:flex; justify-content:flex-end;">
+        <button type="button" class="btn" id="btn-check-s1" onclick="checkStage1()">驗證第一關並前進 ➔</button>
+      </div>
+    </div>
+
+    <!-- 第二關：程式積木重組＋無效干擾排除 -->
+    <div id="stage-2" class="card hidden">
+      <div class="mascot-banner">
+        <div class="mascot-avatar">
+          <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="8" y="10" width="32" height="10" rx="3" fill="#38bdf8"/>
+            <rect x="16" y="26" width="24" height="10" rx="3" fill="#fbbf24"/>
+          </svg>
+        </div>
+        <div class="mascot-text" id="stage2-instruction-text">
+          <strong>第二關結構提示：</strong>裡面藏了 <strong>1 行無效干擾積木</strong>，請先按 <code>🚫 排除</code> 移至下方排除區；其餘積木可用滑鼠拖曳調整順序，並記得冒號 <code>:</code> 的下一行要按 <code>縮排 ▶</code>！
+        </div>
+      </div>
+
+      <h3 style="margin-top:0; font-size:1.3rem;">🧩 第二關：程式積木與縮排重組（30 分）</h3>
+      <div id="parsons-list"></div>
+
+      <div class="trash-zone">
+        <div style="font-weight:700; color:#fda4af; font-size:0.96rem;">🗑️ 干擾積木排除區（將不屬於本程式的多餘程式碼放在這裡）：</div>
+        <div id="parsons-trash-list" style="color:#94a3b8; font-size:0.92rem; margin-top:4px;">目前尚未排除任何積木</div>
+      </div>
+
+      <div id="stage2-fb" class="feedback hidden"></div>
+      <div style="margin-top:18px; display:flex; justify-content:flex-end;">
+        <button type="button" class="btn" id="btn-check-s2" onclick="checkStage2()">驗證第二關並前進 ➔</button>
+      </div>
+    </div>
+
+    <!-- 第三關：邏輯詠唱戰（方案一：Python 魔王討伐｜共 5 回合） -->
+    <div id="stage-3" class="card hidden">
+      <div class="mascot-banner">
+        <div class="mascot-avatar">
+          <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M12 36 L34 14 L38 18 L16 40 Z" fill="#38bdf8"/>
+            <path d="M30 10 L38 10 L38 18 Z" fill="#fbbf24"/>
+            <line x1="10" y1="30" x2="18" y2="38" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="mascot-text" id="stage3-instruction-text">
+          <strong>第三關邏輯詠唱戰：</strong>化身邏輯勇者討伐 Bug 魔王！觀察目前魔力變數與黃色 <span style="background:#fbbf24; color:#451a03; padding:1px 8px; border-radius:999px; font-weight:800;">⚡ 詠唱中</span> 游標指到的那一行，連續 5 回合選擇正確的「詠唱技能卡」即可發動暴擊擊倒魔王！
+        </div>
+      </div>
+
+      <h3 style="margin:0 0 12px; font-size:1.3rem;">⚔️ 第三關：邏輯詠唱戰 — Python 魔王討伐（共 5 回合｜30 分）</h3>
+
+      <!-- RPG 雙人血條對決舞台 -->
+      <div class="battle-arena" id="battle-arena-box">
+        <div class="combatant-box hero-box" id="hero-combatant-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
+            <span style="color:#7dd3fc;">🛡️ <span id="battle-hero-name">邏輯勇者</span></span>
+            <span id="hero-hp-text" style="color:#86efac; font-family:Consolas,monospace;">HP 100 / 100</span>
+          </div>
+          <div class="hp-bar-wrap">
+            <div class="hp-bar-fill hp-hero" id="hero-hp-bar" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <div class="battle-vs-center">
+          <div class="vs-badge" id="battle-round-badge">第 1 / 5 回合</div>
+          <div><span class="combo-pill" id="battle-combo-pill">🔥 連擊 Combo ×0</span></div>
+        </div>
+
+        <div class="combatant-box demon-box" id="demon-combatant-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
+            <span style="color:#fda4af;">👾 Bug 混沌魔王</span>
+            <span id="demon-hp-text" style="color:#fca5a5; font-family:Consolas,monospace;">HP 100 / 100</span>
+          </div>
+          <div class="hp-bar-wrap">
+            <div class="hp-bar-fill hp-demon" id="demon-hp-bar" style="width:100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="condition-vars-banner">
+        <span class="condition-vars-label">🔮 本戰魔力變數：</span>
+        <div id="trace-condition-vars" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div style="font-weight:700; color:#cbd5e1; margin-bottom:8px;">📜 詠唱咒語程式碼（黃色游標為目前執行行）：</div>
+          <div id="trace-code-viewer" class="code-viewer" style="line-height:1.85;"></div>
+        </div>
+        <div>
+          <div id="trace-active-prompt-box" class="trace-box" style="border-color:#6366f1;"></div>
+          <div id="stage3-fb" class="feedback hidden"></div>
+
+          <div style="font-weight:700; color:#cbd5e1; margin:14px 0 8px;">📖 戰鬥詠唱紀錄（變數狀態追蹤表）：</div>
+          <table class="trace-table">
+            <thead>
+              <tr>
+                <th style="width:76px;">回合</th>
+                <th>追蹤項目</th>
+                <th>狀態 / 傷害紀錄</th>
+              </tr>
+            </thead>
+            <tbody id="trace-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第四關：機器人迷宮脫逃（方案二：5x5 指令導航益智｜共 3 題） -->
+    <div id="stage-4" class="card hidden">
+      <div class="mascot-banner">
+        <div class="mascot-avatar">
+          <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="12" y="14" width="24" height="20" rx="5" fill="#38bdf8"/>
+            <circle cx="19" cy="23" r="3" fill="#0f172a"/>
+            <circle cx="29" cy="23" r="3" fill="#0f172a"/>
+            <line x1="24" y1="6" x2="24" y2="14" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="24" cy="6" r="3" fill="#fbbf24"/>
+          </svg>
+        </div>
+        <div class="mascot-text" id="stage4-instruction-text">
+          <strong>第四關機器人迷宮脫逃：</strong>小派機器人要連續穿越 3 座能量迷宮抵達綠色傳送門 🌀！
+        </div>
+      </div>
+
+      <h3 style="margin-top:0; font-size:1.3rem;">🤖 第四關：機器人迷宮脫逃 — 指令導航益智（共 3 題｜20 分）</h3>
+      <div id="maze-progress-bar" class="maze-progress-bar"></div>
+
+      <div style="background:rgba(56,189,248,0.12); border:1.5px solid rgba(56,189,248,0.45); border-radius:12px; padding:12px 16px; margin-bottom:18px;">
+        <div style="font-size:0.88rem; color:#38bdf8; font-weight:800; margin-bottom:4px;">🗺️ 迷宮任務簡報：</div>
+        <p id="maze-task-desc" style="margin:0; font-size:1.05rem; color:#e0f2fe; font-weight:700;"></p>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+            <span style="font-weight:700; color:#e2e8f0;">
+              <span class="bug-step-pill" style="border-color:var(--warm); color:#fde68a; background:rgba(251,191,36,0.16);">步驟 2</span>點擊機器人最終抵達的格子
+            </span>
+            <span id="maze-selected-coord-label" style="font-size:0.9rem; color:#fde68a; font-weight:800;">尚未點選目標格子</span>
+          </div>
+
+          <div class="maze-board-wrap">
+            <div id="robot-maze-grid" class="maze-grid"></div>
+            <div class="maze-legend-bar">
+              <span>🤖 起點機器人</span>
+              <span>🌀 目標傳送門</span>
+              <span>💎 能量寶石</span>
+              <span>🔥 陷阱牆壁</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+            <span style="font-weight:700; color:#e2e8f0;">
+              <span class="bug-step-pill">步驟 1</span>修正導航晶片 Python 邏輯
+            </span>
+            <button type="button" class="btn btn-purple btn-sm" id="btn-test-maze-sim" onclick="previewRobotSimulation()">🧪 試跑模擬看看</button>
+          </div>
+
+          <div id="maze-code-viewer" class="code-viewer" style="line-height:2.05;"></div>
+
+          <div id="maze-sim-status" style="margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(15,23,42,0.85); border:1px solid #334155; color:#cbd5e1; font-size:0.94rem;">
+            💡 提示：先修正右側下拉運算子（可按「🧪 試跑模擬看看」），再點擊左側傳送門格子提交過關！
+          </div>
+
+          <div id="stage4-fb" class="feedback hidden"></div>
+          <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+            <button type="button" class="btn btn-success" id="btn-submit-all" onclick="checkStage4AndSubmit()">🚀 啟動導航並前進下一題 (1/3) ➔</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 結算與個人邏輯弱點診斷卡 -->
+    <div id="result-view" class="card hidden" style="text-align:center; padding:34px 26px;">
+      <svg width="84" height="84" viewBox="0 0 80 80" aria-hidden="true">
+        <path d="M22 16 H58 V34 C58 46 49 54 40 54 C31 54 22 46 22 34 Z" fill="#fbbf24"/>
+        <rect x="35" y="54" width="10" height="12" fill="#f59e0b"/>
+        <rect x="26" y="66" width="28" height="6" rx="3" fill="#fde68a"/>
+      </svg>
+      <h2 style="color:var(--success); margin:10px 0 6px; font-size:1.6rem;">🎉 恭喜完成本週四階段邏輯解碼任務！</h2>
+      <div id="result-summary" style="font-size:1.1rem; margin:16px 0;"></div>
+
+      <div style="max-width:720px; margin:20px auto; background:var(--code-bg); border:1.5px solid #334155; border-radius:14px; padding:18px; text-align:left;">
+        <div style="font-weight:800; color:#7dd3fc; margin-bottom:8px; font-size:1.05rem;">🩺 個人邏輯弱點診斷卡：</div>
+        <div id="result-weakness-tags"></div>
+        <div id="result-stage-times" style="color:#94a3b8; font-size:0.92rem; margin-top:10px;"></div>
+      </div>
+
+      <p id="sync-status" style="color:var(--primary); font-weight:800; font-size:1.05rem;"></p>
+
+      <div style="max-width:680px; margin:20px auto 0; background:rgba(56,189,248,0.1); border:1.5px solid rgba(56,189,248,0.35); border-radius:12px; padding:16px;">
+        <p style="margin:0 0 12px; color:#e2e8f0; font-size:0.98rem;">
+          💡 <strong>覺得剛才不夠滿意嗎？</strong>你可以重新挑戰本單元（系統會自動切換<strong>第二組平行魔力變數</strong>並取最高分），或返回列表挑戰其他單元！
+        </p>
+        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+          <button type="button" class="btn btn-warning" onclick="retryChallenge()">🔄 再試一次（切換平行測資挑戰更高分）</button>
+          <button type="button" class="btn btn-outline" id="btn-result-back-portal" onclick="backToStudentPortal()">📋 返回各單元成績總覽</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 教師密碼前置驗證閘門 -->
+  <div id="teacher-auth-view" class="card hidden" style="max-width:480px; margin:36px auto;">
+    <h2 style="margin-top:0; color:var(--warm);">🔐 教師出題後台身分驗證</h2>
+    <p style="color:var(--muted);">請輸入教師管理密碼以解鎖單元管理與出題後台。</p>
+    <div style="margin-bottom:14px;">
+      <label for="teacher-gate-pwd">教師管理密碼</label>
+      <input type="password" id="teacher-gate-pwd" placeholder="請輸入密碼後按 Enter" onkeydown="if(event.key==='Enter') verifyTeacherLogin()">
+    </div>
+    <div id="teacher-gate-msg" class="feedback fb-err hidden" style="margin-bottom:14px;"></div>
+    <div style="display:flex; gap:10px;">
+      <button type="button" class="btn btn-ghost" style="flex:1;" onclick="cancelTeacherAuth()">返回學生畫面</button>
+      <button type="button" class="btn btn-warning" id="btn-verify-gate" style="flex:1.4;" onclick="verifyTeacherLogin()">驗證並進入後台 ➔</button>
+    </div>
+  </div>
+
+  <!-- 4. 教師出題與單元工作表管理後台 -->
+  <div id="teacher-view" class="card hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid #334155;">
+      <div>
+        <h2 style="margin:0; color:var(--warm); font-size:1.4rem;">👩‍🏫 教師出題與單元工作表管理後台</h2>
+        <div style="font-size:0.92rem; color:#94a3b8; margin-top:2px;">每個單元皆會自動在 Google 試算表建立「題庫_單元名稱」與「成績_單元名稱」獨立工作表，切換工作表即可檢視各單元學生成績</div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" onclick="openTeacherScoresPanel()">📊 確認各班學生成績</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="logoutTeacherMode()">登出並返回學生畫面</button>
+      </div>
+    </div>
+
+    <!-- ✨ AI 提示詞調題助手面板 -->
+    <div class="ai-prompt-panel" id="teacher-ai-panel">
+      <div class="ai-panel-top">
+        <div>
+          <div style="font-size:1.08rem; font-weight:800; color:#e0e7ff; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span>✨ AI 提示詞調題助手</span>
+            <span style="font-size:0.78rem; background:rgba(99,102,241,0.3); border:1px solid #818cf8; color:#c7d2fe; padding:2px 9px; border-radius:999px;">Gemini 結構化改題</span>
+          </div>
+          <div style="font-size:0.86rem; color:#cbd5e1; margin-top:2px;">
+            輸入你想調整的方向（例如難度、生活情境、邊界條件或誘答選項），AI 會依據目前單元程式碼直接更新下方題目與答案表單
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.82rem; padding:5px 11px;" onclick="toggleAiKeyBox()">🔑 API Key 設定（GAS 部署用）</button>
+      </div>
+
+      <div id="t-ai-key-wrap" class="hidden" style="margin-bottom:10px; padding:12px 14px; border-radius:10px; background:rgba(11,17,32,0.78); border:1px dashed #6366f1;">
+        <div id="t-ai-key-status" style="font-size:0.86rem; color:#fde68a; font-weight:700; margin-bottom:6px;">🔐 正在檢查伺服器端 Gemini API Key 狀態...</div>
+        <label for="t-ai-apikey" style="font-size:0.84rem; color:#c7d2fe; margin-bottom:4px;">Gemini API Key（GAS 正式環境會安全存於伺服器端 ScriptProperties，不會留存在共用電腦瀏覽器中）</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input type="password" id="t-ai-apikey" autocomplete="off" style="flex:1; min-width:220px; margin-top:0; padding:7px 10px; font-size:0.9rem;" placeholder="貼上 AIza... 開頭的 Gemini API Key" oninput="saveOptionalAiApiKey(this.value)">
+          <button type="button" class="btn btn-success btn-sm" id="btn-save-ai-key" style="padding:7px 12px;" onclick="saveServerAiApiKey()">💾 安全儲存至伺服器</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-ai-key" style="padding:7px 12px;" onclick="clearServerAiApiKey()">🗑️ 清除金鑰</button>
+        </div>
+      </div>
+
+      <div class="ai-controls-row">
+        <div>
+          <label for="t-ai-scope" style="font-size:0.88rem; color:#c7d2fe;">選擇要調整的關卡範圍</label>
+          <select id="t-ai-scope" style="padding:9px 12px; font-size:0.94rem;">
+            <option value="all">🎯 全部四關一起調整</option>
+            <option value="s1">🔍 僅調整第一關（邏輯填空）</option>
+            <option value="s2">🧩 僅調整第二關（無效干擾積木）</option>
+            <option value="s3">⚔️ 僅調整第三關（邏輯詠唱戰 5 回合）</option>
+            <option value="s4">🤖 僅調整第四關（機器人迷宮 3 題）</option>
+            <option value="instructions">📝 僅調整各關卡文字說明</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="t-ai-prompt" style="font-size:0.88rem; color:#c7d2fe;">輸入調整提示詞（Prompt）</label>
+          <textarea id="t-ai-prompt" rows="2" style="min-height:66px; font-size:0.95rem; padding:9px 12px;" placeholder="例如：把第三關題目改成手搖飲點餐情境、增加邊界值誘答選項，並把答錯提示寫得更白話好懂..."></textarea>
+        </div>
+      </div>
+
+      <div class="ai-chip-bar">
+        <span style="font-size:0.82rem; color:#94a3b8; align-self:center;">常用範本：</span>
+        <button type="button" class="ai-chip" onclick="applyAiPromptPreset('降低整體題目難度，題幹更口語白話，並在答錯提示中加入一步一步的算式引導。')">🌱 降低難度並加強引導</button>
+        <button type="button" class="ai-chip" onclick="applyAiPromptPreset('提高題目鑑別度與難度，特別強化邊界值判斷（例如 < 與 <=、range 結尾數字）與常見迷思的誘答選項。')">🔥 強化邊界值與進階誘答</button>
+        <button type="button" class="ai-chip" onclick="applyAiPromptPreset('將題目情境改寫得更活潑有趣，融入國中生熟悉的校園、遊戲或日常消費情境，但保持程式邏輯與正確答案精準無誤。')">🎮 改成活潑校園／遊戲情境</button>
+        <button type="button" class="ai-chip" onclick="applyAiPromptPreset('針對目前程式碼的迴圈執行次數與變數每次累加變化重新設計第三關 5 回合題目，確保每題數字計算 100% 正確。')">🔁 聚焦迴圈與變數變化</button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span style="font-size:0.84rem; color:#cbd5e1;">調整完成後會自動填入下方編輯表單，你仍可手動微調、按「👁️ 預覽試玩」或復原</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-ai-undo" onclick="undoLastAiAdjust()">↩ 復原上一次 AI 調整</button>
+          <button type="button" class="btn btn-purple btn-sm" id="btn-ai-adjust" style="padding:9px 16px;" onclick="runTeacherAiAdjust()">✨ 依提示詞 AI 調整題目</button>
+        </div>
+      </div>
+      <div id="t-ai-msg" class="feedback hidden" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label for="t-unit-select">1. 選擇已儲存單元或建立新單元（每個單元獨立寫入試算表工作表）</label>
+        <div style="display:flex; gap:8px; align-items:center; margin-top:6px;">
+          <select id="t-unit-select" style="margin-top:0; flex:1;" onchange="onTeacherUnitSelectChange()"></select>
+          <button type="button" class="btn btn-warning btn-sm" style="white-space:nowrap; padding:11px 14px;" onclick="startNewUnitMode()">➕ 建立新單元</button>
+        </div>
+
+        <label for="t-unit" style="margin-top:12px;">單元工作表名稱（可輸入新單元名稱或微調目前單元標題）</label>
+        <input type="text" id="t-unit" placeholder="請輸入單元名稱，例如：第 6 週：for 迴圈累加計算">
+        <div id="t-unit-status" style="font-size:0.88rem; color:#7dd3fc; margin-top:5px;"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
+          <label for="t-code" style="margin:0;">2. 貼上本週 Python 程式碼（建議 5～15 行，使用 4 格空白縮排）</label>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.84rem;" onclick="reloadLatestCodeInTeacher()">🔄 重新同步試算表單元</button>
+        </div>
+        <textarea id="t-code" class="code-input" style="min-height:200px;" placeholder="請貼上 Python 程式碼..."></textarea>
+
+        <label for="t-distractor" style="display:block; margin-top:14px;">3. 第二關「無效干擾積木」（留白則不加入干擾項）</label>
+        <input type="text" id="t-distractor" style="font-family:Consolas,monospace;" placeholder="例如：elif bmi == 18.5:" oninput="markTeacherDistractorEdit()">
+
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn" onclick="autoParseTeacherCode()">⚡ 一鍵自動生成四關完整任務</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label style="margin:0;">4. 第一關「邏輯填空」題目與答案編輯</label>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.84rem;" onclick="addTeacherBlank()">➕ 新增填空題</button>
+        </div>
+        <div style="font-size:0.84rem; color:#94a3b8; margin-top:2px;">可自由修改挖空行號、正確答案與下拉選項（以逗號 `,` 分隔）</div>
+        <div id="t-blanks-preview" style="background:var(--code-bg); padding:10px; border-radius:10px; margin-top:6px; font-size:0.95rem; max-height:240px; overflow-y:auto; border:1.5px solid #3b4f7a;"></div>
+
+        <label style="display:block; margin-top:14px;">6. 第四關：機器人迷宮脫逃（共 3 題題目與答案編輯）</label>
+        <div class="trace-box" style="padding:12px 14px; margin-top:6px; margin-bottom:0;">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+            <span style="font-size:0.88rem; color:#7dd3fc; font-weight:700; white-space:nowrap;">編輯題號：</span>
+            <select id="t-maze-index" style="margin-top:0; padding:6px 10px; font-size:0.92rem;" onchange="onTeacherMazeSelectChange()">
+              <option value="0">第 1 題：基礎條件轉向</option>
+              <option value="1">第 2 題：閃避火焰陷阱</option>
+              <option value="2">第 3 題：雙迴圈終點巡航</option>
+            </select>
+          </div>
+
+          <span class="t-sub-label">題目標題</span>
+          <input type="text" id="t-maze-title" placeholder="例如：第 1 題：基礎條件轉向" oninput="markTeacherManualEdit()">
+
+          <span class="t-sub-label" style="margin-top:8px;">迷宮任務情境說明</span>
+          <input type="text" id="t-bug-desc" placeholder="迷宮任務情境說明..." oninput="markTeacherManualEdit()">
+
+          <div class="t-grid-maze-meta">
+            <div>
+              <span class="t-sub-label">判斷行號</span>
+              <input type="number" id="t-bug-line" min="1" placeholder="行號" oninput="markTeacherManualEdit()">
+            </div>
+            <div>
+              <span class="t-sub-label">程式中寫錯的符號</span>
+              <input type="text" id="t-maze-bug-token" style="font-family:Consolas,monospace;" placeholder="例如：<" oninput="markTeacherManualEdit()">
+            </div>
+            <div>
+              <span class="t-sub-label">正確答案符號</span>
+              <input type="text" id="t-bug-fix" style="font-family:Consolas,monospace;" placeholder="例如：>" oninput="markTeacherManualEdit()">
+            </div>
+          </div>
+
+          <div style="margin-top:8px;">
+            <span class="t-sub-label">下拉選項（以逗號 `,` 分隔，例如：&lt;, &gt;, ==, &lt;=）</span>
+            <input type="text" id="t-maze-options" style="font-family:Consolas,monospace;" placeholder="例如：<, >, ==, <=" oninput="markTeacherManualEdit()">
+          </div>
+
+          <div class="t-grid-maze-coord">
+            <div>
+              <span class="t-sub-label">起點列(1~5)</span>
+              <input type="number" id="t-maze-start-r" min="1" max="5" oninput="markTeacherManualEdit()">
+            </div>
+            <div>
+              <span class="t-sub-label">起點欄(1~5)</span>
+              <input type="number" id="t-maze-start-c" min="1" max="5" oninput="markTeacherManualEdit()">
+            </div>
+            <div>
+              <span class="t-sub-label">起點面向</span>
+              <select id="t-maze-start-dir" onchange="markTeacherManualEdit()">
+                <option value="U">上 (↑)</option>
+                <option value="R">右 (→)</option>
+                <option value="D">下 (↓)</option>
+                <option value="L">左 (←)</option>
+              </select>
+            </div>
+            <div>
+              <span class="t-sub-label">傳送門列</span>
+              <input type="number" id="t-maze-goal-r" min="1" max="5" oninput="markTeacherManualEdit()">
+            </div>
+            <div>
+              <span class="t-sub-label">傳送門欄</span>
+              <input type="number" id="t-maze-goal-c" min="1" max="5" oninput="markTeacherManualEdit()">
+            </div>
+          </div>
+
+          <span class="t-sub-label" style="margin-top:8px;">機器人導航晶片 Python 程式碼</span>
+          <textarea id="t-bug-code" class="code-input" style="min-height:110px; margin-top:2px; font-size:0.92rem;" placeholder="機器人導航晶片 Python 程式碼..." oninput="markTeacherManualEdit()"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 第三關：邏輯詠唱戰題目與答案完整編輯區（全幅展開方便修改 5 回合） -->
+    <div style="margin-top:20px; padding-top:18px; border-top:1.5px solid #334155;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div>
+          <label style="margin:0; font-size:1.05rem; color:#fde68a;">5. 第三關：邏輯詠唱戰（打魔王）題目與答案編輯（可切換測資 A / 測資 B 並修改每回合題目、正確答案與選項）</label>
+          <div style="font-size:0.86rem; color:#94a3b8; margin-top:2px;">若自動生成的題目或答案需要微調，可直接在此修改；選項框為「每行一個選項」，儲存時若未包含正確答案會自動補齊</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="addTeacherTraceStep()">➕ 新增回合</button>
+          <button type="button" class="btn btn-warning btn-sm" onclick="autoGenerateStage3And4()">⚡ 依程式碼重新生成第三、四關</button>
+        </div>
+      </div>
+
+      <div id="t-trace-editor"></div>
+    </div>
+
+    <!-- 7. 各關卡文字說明編輯區 -->
+    <div style="margin-top:20px; padding-top:18px; border-top:1.5px solid #334155;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <label style="margin:0; font-size:1.05rem; color:#7dd3fc;">7. 各關卡文字說明編輯（可依本週單元需求自訂各關卡上方提示文字，留白則使用系統預設說明）</label>
+          <div style="font-size:0.86rem; color:#94a3b8; margin-top:2px;">修改後按「👁️ 預覽試玩」或「🚀 儲存並發布至全班」即可套用至學生端各關卡上方提示框</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="resetStageInstructionsToDefault()">↩ 恢復四關預設文字說明</button>
+      </div>
+
+      <div class="grid-2" style="gap:14px;">
+        <div class="trace-box" style="padding:12px 14px; margin-bottom:0;">
+          <label for="t-inst-s1" style="font-size:0.94rem; color:#fde68a;">🔍 第一關（邏輯填空暖身）文字說明</label>
+          <textarea id="t-inst-s1" rows="2" style="min-height:68px; font-size:0.95rem;" placeholder="輸入第一關給學生的操作說明..."></textarea>
+        </div>
+
+        <div class="trace-box" style="padding:12px 14px; margin-bottom:0;">
+          <label for="t-inst-s2" style="font-size:0.94rem; color:#fde68a;">🧩 第二關（積木與縮排重組）文字說明</label>
+          <textarea id="t-inst-s2" rows="2" style="min-height:68px; font-size:0.95rem;" placeholder="輸入第二關給學生的操作說明..."></textarea>
+        </div>
+
+        <div class="trace-box" style="padding:12px 14px; margin-bottom:0;">
+          <label for="t-inst-s3" style="font-size:0.94rem; color:#fde68a;">⚔️ 第三關（邏輯詠唱戰）文字說明</label>
+          <textarea id="t-inst-s3" rows="2" style="min-height:68px; font-size:0.95rem;" placeholder="輸入第三關給學生的操作說明..."></textarea>
+        </div>
+
+        <div class="trace-box" style="padding:12px 14px; margin-bottom:0;">
+          <label for="t-inst-s4" style="font-size:0.94rem; color:#fde68a;">🤖 第四關（機器人迷宮脫逃）文字說明</label>
+          <textarea id="t-inst-s4" rows="3" style="min-height:86px; font-size:0.95rem;" placeholder="輸入第四關給學生的操作說明..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:18px; padding-top:14px; border-top:1px solid #3b4f7a; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+      <span style="font-size:0.9rem; color:#cbd5e1;">儲存時將自動建立該單元的題庫與學生成績工作表</span>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" style="padding:10px 14px;" onclick="enterTeacherPreviewMode()">👁️ 預覽試玩</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-save-draft" style="padding:10px 14px;" onclick="saveTeacherUnitDraft()">💾 僅儲存此單元</button>
+        <button type="button" class="btn btn-success btn-sm" id="btn-publish-cfg" style="padding:10px 16px;" onclick="publishConfig()">🚀 儲存並發布至全班</button>
+      </div>
+    </div>
+    <div id="t-msg" class="feedback hidden"></div>
+  </div>
+
+  <!-- 5. 教師各班學生成績確認總覽畫面 -->
+  <div id="teacher-scores-view" class="card hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid #334155;">
+      <div>
+        <h2 style="margin:0; color:var(--primary); font-size:1.45rem;">📊 各班學生成績確認總覽</h2>
+        <div style="font-size:0.92rem; color:#94a3b8; margin-top:2px;">可依單元與班級快速篩選學生最高採計成績、挑戰次數與歷次重試紀錄</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <a id="btn-open-gsheet" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm hidden" style="text-decoration:none;">📑 開啟 Google 試算表</a>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-scores" onclick="loadTeacherScoresData(true)">🔄 重新整理成績</button>
+        <button type="button" class="btn btn-success btn-sm" onclick="exportFilteredScoresCsv()">📥 匯出 CSV</button>
+        <button type="button" class="btn btn-warning btn-sm" onclick="backToTeacherEditorFromScores()">🔙 返回出題後台</button>
+      </div>
+    </div>
+
+    <div id="t-scores-msg" class="feedback hidden" style="margin-bottom:16px;"></div>
+
+    <!-- 篩選控制區 -->
+    <div class="trace-box" style="padding:16px 18px; margin-bottom:18px;">
+      <div style="display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:14px;">
+        <div>
+          <label for="score-filter-unit" style="font-size:0.92rem;">選擇單元</label>
+          <select id="score-filter-unit" style="margin-top:4px;" onchange="onScoreUnitFilterChange()"></select>
+        </div>
+        <div>
+          <label for="score-filter-sort" style="font-size:0.92rem;">排序方式</label>
+          <select id="score-filter-sort" style="margin-top:4px;" onchange="renderTeacherScoresTable()">
+            <option value="seat_asc">班級座號（由小到大）</option>
+            <option value="score_desc">最高總分（由高到低）</option>
+            <option value="score_asc">最高總分（由低到高）</option>
+            <option value="attempts_desc">挑戰次數（由多到少）</option>
+            <option value="time_desc">最後更新時間（最新優先）</option>
+          </select>
+        </div>
+        <div>
+          <label for="score-filter-search" style="font-size:0.92rem;">搜尋座號或姓名</label>
+          <input type="text" id="score-filter-search" style="margin-top:4px;" placeholder="輸入如 30101 或 王小明..." oninput="renderTeacherScoresTable()">
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <label style="font-size:0.92rem;">快速切換班級（僅顯示 3 年級班級，依班級座號前 3 碼分班）</label>
+        <div id="score-class-chips" class="class-chip-bar"></div>
+      </div>
+    </div>
+
+    <!-- 班級成績統計摘要 -->
+    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-bottom:14px;" id="score-kpi-row"></div>
+
+    <!-- 各關平均分與全班主要弱點統計 -->
+    <div id="score-analytics-row" class="trace-box hidden" style="padding:14px 16px; margin-bottom:14px;"></div>
+
+    <!-- 尚未完成作答學生名單（比對 2+3年級的名單） -->
+    <div id="score-missing-panel" class="trace-box hidden" style="padding:14px 16px; margin-bottom:16px; border-color:rgba(251,191,36,0.55); background:rgba(251,191,36,0.06);"></div>
+
+    <!-- 成績明細表格 -->
+    <div class="scores-table-wrap">
+      <table class="scores-table">
+        <thead>
+          <tr>
+            <th style="min-width:100px;">班級座號</th>
+            <th style="min-width:95px;">姓名</th>
+            <th style="min-width:108px;">最高總分</th>
+            <th style="min-width:220px;">各關明細 / 弱點診斷</th>
+            <th style="min-width:85px;">挑戰次數</th>
+            <th>最後更新 / 重試紀錄</th>
+          </tr>
+        </thead>
+        <tbody id="teacher-scores-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<?!= include('PythonEngine'); ?>
+<?!= include('StudentGame'); ?>
+<?!= include('TeacherAdmin'); ?>
+<script>
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootApp);
+  } else {
+    bootApp();
+  }
+</script>
+</body>
+</html>
