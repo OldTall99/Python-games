@@ -40,7 +40,7 @@
 
     <div class="login-form-panel">
       <div class="stage-flow-strip">
-        ① 邏輯填空暖身 ➔ ② 積木縮排重組 ➔ ③ 邏輯詠唱戰 ➔ ④ 機器人迷宮
+        ① 邏輯填空暖身 ➔ ② 積木縮排重組 ➔ ③ 邏輯詠唱戰 ➔ ④ 機器人尋寶導航
       </div>
 
       <h2 style="margin:0 0 14px; color:var(--primary); font-size:1.45rem; text-align:center;">🚀 登入身分開始闖關</h2>
@@ -109,7 +109,7 @@
       <div class="step active" id="step-tab-1" onclick="handleStepTabClick(1)">第一關：邏輯填空暖身 (20分)</div>
       <div class="step" id="step-tab-2" onclick="handleStepTabClick(2)">第二關：積木與縮排重組 (30分)</div>
       <div class="step" id="step-tab-3" onclick="handleStepTabClick(3)">第三關：邏輯詠唱戰 (30分)</div>
-      <div class="step" id="step-tab-4" onclick="handleStepTabClick(4)">第四關：機器人迷宮 (20分)</div>
+      <div class="step" id="step-tab-4" onclick="handleStepTabClick(4)">第四關：機器人尋寶導航 (20分)</div>
     </div>
 
     <!-- 第一關：關鍵運算與邊界填空（暖身關） -->
@@ -236,7 +236,7 @@
       </div>
     </div>
 
-    <!-- 第四關：機器人迷宮脫逃（方案二：5x5 指令導航益智｜共 3 題） -->
+    <!-- 第四關：機器人尋寶導航（5x5 指令積木排程｜收齊寶石抵達終點｜共 3 題） -->
     <div id="stage-4" class="card hidden">
       <div class="mascot-banner">
         <div class="mascot-avatar">
@@ -249,55 +249,67 @@
           </svg>
         </div>
         <div class="mascot-text" id="stage4-instruction-text">
-          <strong>第四關機器人迷宮脫逃：</strong>小派機器人要連續穿越 3 座能量迷宮抵達綠色傳送門 🌀！
+          <strong>第四關機器人尋寶導航：</strong>透過點選右側 Python 指令卡來編寫機器人移動程式，避開 🔥 火焰陷阱、收集地圖上全部 💎 寶石後前往 🏁 標示終點即可過關！
         </div>
       </div>
 
-      <h3 style="margin-top:0; font-size:1.3rem;">🤖 第四關：機器人迷宮脫逃 — 指令導航益智（共 3 題｜20 分）</h3>
+      <h3 style="margin-top:0; font-size:1.3rem;">🤖 第四關：機器人尋寶導航 — 程式碼控制移動（共 3 題｜20 分）</h3>
       <div id="maze-progress-bar" class="maze-progress-bar"></div>
 
       <div style="background:rgba(56,189,248,0.12); border:1.5px solid rgba(56,189,248,0.45); border-radius:12px; padding:12px 16px; margin-bottom:18px;">
-        <div style="font-size:0.88rem; color:#38bdf8; font-weight:800; margin-bottom:4px;">🗺️ 迷宮任務簡報：</div>
+        <div style="font-size:0.88rem; color:#38bdf8; font-weight:800; margin-bottom:4px;">🗺️ 尋寶任務簡報：</div>
         <p id="maze-task-desc" style="margin:0; font-size:1.05rem; color:#e0f2fe; font-weight:700;"></p>
       </div>
 
       <div class="grid-2">
         <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
-            <span style="font-weight:700; color:#e2e8f0;">
-              <span class="bug-step-pill" style="border-color:var(--warm); color:#fde68a; background:rgba(251,191,36,0.16);">步驟 2</span>點擊機器人最終抵達的格子
-            </span>
-            <span id="maze-selected-coord-label" style="font-size:0.9rem; color:#fde68a; font-weight:800;">尚未點選目標格子</span>
+          <div class="maze-hud-bar">
+            <span class="maze-hud-pill gem-pill" id="maze-gem-counter">💎 寶石收集：0 / 2</span>
+            <span class="maze-hud-pill goal-pill" id="maze-goal-badge">🏁 終點：(2, 5)</span>
           </div>
 
           <div class="maze-board-wrap">
             <div id="robot-maze-grid" class="maze-grid"></div>
             <div class="maze-legend-bar">
-              <span>🤖 起點機器人</span>
-              <span>🌀 目標傳送門</span>
-              <span>💎 能量寶石</span>
-              <span>🔥 陷阱牆壁</span>
+              <span>🤖 機器人(含面向)</span>
+              <span>💎 待收寶石</span>
+              <span>✨ 已收集</span>
+              <span>🏁 目標終點</span>
+              <span>🔥 火焰陷阱</span>
             </div>
+          </div>
+
+          <div id="maze-sim-status" style="margin-top:12px; padding:11px 14px; border-radius:10px; background:rgba(15,23,42,0.85); border:1px solid #334155; color:#cbd5e1; font-size:0.94rem;">
+            💡 提示：點擊右側指令卡排入程式，記得 <code>for</code> 迴圈下一行要縮排，收齊全部 💎 寶石並抵達 🏁 終點即過關！
           </div>
         </div>
 
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
             <span style="font-weight:700; color:#e2e8f0;">
-              <span class="bug-step-pill">步驟 1</span>修正導航晶片 Python 邏輯
+              <span class="bug-step-pill">步驟 1</span>點選程式碼指令加入控制程式
             </span>
-            <button type="button" class="btn btn-purple btn-sm" id="btn-test-maze-sim" onclick="previewRobotSimulation()">🧪 試跑模擬看看</button>
           </div>
 
-          <div id="maze-code-viewer" class="code-viewer" style="line-height:2.05;"></div>
+          <div id="maze-command-palette" class="maze-palette"></div>
 
-          <div id="maze-sim-status" style="margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(15,23,42,0.85); border:1px solid #334155; color:#cbd5e1; font-size:0.94rem;">
-            💡 提示：先修正右側下拉運算子（可按「🧪 試跑模擬看看」），再點擊左側傳送門格子提交過關！
+          <div style="display:flex; justify-content:space-between; align-items:center; margin:14px 0 8px; flex-wrap:wrap; gap:6px;">
+            <span style="font-weight:700; color:#e2e8f0;">
+              <span class="bug-step-pill" style="border-color:var(--warm); color:#fde68a; background:rgba(251,191,36,0.16);">步驟 2</span>你的機器人控制程式
+              <span id="maze-line-counter" class="maze-line-counter">0 / 8 行</span>
+            </span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:5px 10px; font-size:0.84rem;" onclick="undoMazeProgramLine()">↩ 移除末行</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:5px 10px; font-size:0.84rem;" onclick="clearMazeProgram()">🗑️ 清空</button>
+            </div>
           </div>
+
+          <div id="maze-program-list" class="maze-program-box"></div>
 
           <div id="stage4-fb" class="feedback hidden"></div>
-          <div style="margin-top:16px; display:flex; justify-content:flex-end;">
-            <button type="button" class="btn btn-success" id="btn-submit-all" onclick="checkStage4AndSubmit()">🚀 啟動導航並前進下一題 (1/3) ➔</button>
+          <div style="margin-top:16px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-purple btn-sm" id="btn-test-maze-sim" style="padding:10px 14px;" onclick="previewRobotSimulation()">🧪 試跑模擬（免費剩 2 次）</button>
+            <button type="button" class="btn btn-success" id="btn-submit-all" onclick="checkStage4AndSubmit()">🚀 啟動機器人並檢查過關 (1/3) ➔</button>
           </div>
         </div>
       </div>
@@ -394,7 +406,7 @@
             <option value="s1">🔍 僅調整第一關（邏輯填空）</option>
             <option value="s2">🧩 僅調整第二關（無效干擾積木）</option>
             <option value="s3">⚔️ 僅調整第三關（邏輯詠唱戰 5 回合）</option>
-            <option value="s4">🤖 僅調整第四關（機器人迷宮 3 題）</option>
+            <option value="s4">🤖 僅調整第四關（機器人尋寶導航 3 題）</option>
             <option value="instructions">📝 僅調整各關卡文字說明</option>
           </select>
         </div>
@@ -457,42 +469,22 @@
         <div style="font-size:0.84rem; color:#94a3b8; margin-top:2px;">可自由修改挖空行號、正確答案與下拉選項（以逗號 `,` 分隔）</div>
         <div id="t-blanks-preview" style="background:var(--code-bg); padding:10px; border-radius:10px; margin-top:6px; font-size:0.95rem; max-height:240px; overflow-y:auto; border:1.5px solid #3b4f7a;"></div>
 
-        <label style="display:block; margin-top:14px;">6. 第四關：機器人迷宮脫逃（共 3 題題目與答案編輯）</label>
+        <label style="display:block; margin-top:14px;">6. 第四關：機器人尋寶導航（共 3 題地圖與可選指令編輯）</label>
         <div class="trace-box" style="padding:12px 14px; margin-top:6px; margin-bottom:0;">
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
             <span style="font-size:0.88rem; color:#7dd3fc; font-weight:700; white-space:nowrap;">編輯題號：</span>
             <select id="t-maze-index" style="margin-top:0; padding:6px 10px; font-size:0.92rem;" onchange="onTeacherMazeSelectChange()">
-              <option value="0">第 1 題：基礎條件轉向</option>
-              <option value="1">第 2 題：閃避火焰陷阱</option>
-              <option value="2">第 3 題：雙迴圈終點巡航</option>
+              <option value="0">第 1 題：直線轉彎收集寶石</option>
+              <option value="1">第 2 題：善用迴圈閃避陷阱</option>
+              <option value="2">第 3 題：多轉向迴圈尋寶挑戰</option>
             </select>
           </div>
 
           <span class="t-sub-label">題目標題</span>
-          <input type="text" id="t-maze-title" placeholder="例如：第 1 題：基礎條件轉向" oninput="markTeacherManualEdit()">
+          <input type="text" id="t-maze-title" placeholder="例如：第 1 題：直線轉彎收集寶石" oninput="markTeacherManualEdit()">
 
-          <span class="t-sub-label" style="margin-top:8px;">迷宮任務情境說明</span>
-          <input type="text" id="t-bug-desc" placeholder="迷宮任務情境說明..." oninput="markTeacherManualEdit()">
-
-          <div class="t-grid-maze-meta">
-            <div>
-              <span class="t-sub-label">判斷行號</span>
-              <input type="number" id="t-bug-line" min="1" placeholder="行號" oninput="markTeacherManualEdit()">
-            </div>
-            <div>
-              <span class="t-sub-label">程式中寫錯的符號</span>
-              <input type="text" id="t-maze-bug-token" style="font-family:Consolas,monospace;" placeholder="例如：<" oninput="markTeacherManualEdit()">
-            </div>
-            <div>
-              <span class="t-sub-label">正確答案符號</span>
-              <input type="text" id="t-bug-fix" style="font-family:Consolas,monospace;" placeholder="例如：>" oninput="markTeacherManualEdit()">
-            </div>
-          </div>
-
-          <div style="margin-top:8px;">
-            <span class="t-sub-label">下拉選項（以逗號 `,` 分隔，例如：&lt;, &gt;, ==, &lt;=）</span>
-            <input type="text" id="t-maze-options" style="font-family:Consolas,monospace;" placeholder="例如：<, >, ==, <=" oninput="markTeacherManualEdit()">
-          </div>
+          <span class="t-sub-label" style="margin-top:8px;">尋寶任務情境說明</span>
+          <input type="text" id="t-bug-desc" placeholder="尋寶任務情境說明..." oninput="markTeacherManualEdit()">
 
           <div class="t-grid-maze-coord">
             <div>
@@ -513,17 +505,35 @@
               </select>
             </div>
             <div>
-              <span class="t-sub-label">傳送門列</span>
+              <span class="t-sub-label">終點列(1~5)</span>
               <input type="number" id="t-maze-goal-r" min="1" max="5" oninput="markTeacherManualEdit()">
             </div>
             <div>
-              <span class="t-sub-label">傳送門欄</span>
+              <span class="t-sub-label">終點欄(1~5)</span>
               <input type="number" id="t-maze-goal-c" min="1" max="5" oninput="markTeacherManualEdit()">
             </div>
           </div>
 
-          <span class="t-sub-label" style="margin-top:8px;">機器人導航晶片 Python 程式碼</span>
-          <textarea id="t-bug-code" class="code-input" style="min-height:110px; margin-top:2px; font-size:0.92rem;" placeholder="機器人導航晶片 Python 程式碼..." oninput="markTeacherManualEdit()"></textarea>
+          <div class="t-grid-maze-meta" style="margin-top:8px;">
+            <div>
+              <span class="t-sub-label">💎 寶石座標（1~5，列,欄 用 ; 分隔）</span>
+              <input type="text" id="t-maze-gems" style="font-family:Consolas,monospace;" placeholder="例如：3,1; 2,3" oninput="markTeacherManualEdit()">
+            </div>
+            <div>
+              <span class="t-sub-label">🔥 陷阱座標（1~5，列,欄 用 ; 分隔）</span>
+              <input type="text" id="t-maze-traps" style="font-family:Consolas,monospace;" placeholder="例如：4,2; 3,3" oninput="markTeacherManualEdit()">
+            </div>
+            <div>
+              <span class="t-sub-label">最多行數上限</span>
+              <input type="number" id="t-maze-max-lines" min="3" max="20" placeholder="8" oninput="markTeacherManualEdit()">
+            </div>
+          </div>
+
+          <span class="t-sub-label" style="margin-top:8px;">學生可選程式碼指令卡（每行一個指令）</span>
+          <textarea id="t-maze-blocks" class="code-input" style="min-height:84px; margin-top:2px; font-size:0.9rem;" placeholder="前進 1 格()&#10;前進 2 格()&#10;右轉 90 度()&#10;左轉 90 度()&#10;for i in range(3):" oninput="markTeacherManualEdit()"></textarea>
+
+          <span class="t-sub-label" style="margin-top:8px;">參考解答程式碼（教師參考與自動驗證用）</span>
+          <textarea id="t-bug-code" class="code-input" style="min-height:92px; margin-top:2px; font-size:0.9rem;" placeholder="例如：&#10;for i in range(4):&#10;    前進 1 格()&#10;左轉 90 度()..." oninput="markTeacherManualEdit()"></textarea>
         </div>
       </div>
     </div>
@@ -571,7 +581,7 @@
         </div>
 
         <div class="trace-box" style="padding:12px 14px; margin-bottom:0;">
-          <label for="t-inst-s4" style="font-size:0.94rem; color:#fde68a;">🤖 第四關（機器人迷宮脫逃）文字說明</label>
+          <label for="t-inst-s4" style="font-size:0.94rem; color:#fde68a;">🤖 第四關（機器人尋寶導航）文字說明</label>
           <textarea id="t-inst-s4" rows="3" style="min-height:86px; font-size:0.95rem;" placeholder="輸入第四關給學生的操作說明..."></textarea>
         </div>
       </div>

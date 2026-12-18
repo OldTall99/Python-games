@@ -222,7 +222,7 @@ function getDefaultUnitConfig() {
       s1: '先閱讀整段程式碼的流程，再為藍色的下拉選單挑選出正確的 Python 運算子或關鍵字！',
       s2: '裡面藏了 1 行無效干擾積木，請先按「🚫 排除」移至下方排除區；其餘積木可用滑鼠拖曳調整順序，並記得冒號 : 的下一行要按「縮排 ▶」！',
       s3: '【邏輯詠唱戰｜共 5 回合】化身邏輯勇者討伐 Bug 魔王！觀察目前魔力變數與黃色執行游標，連續 5 回合點擊正確的「詠唱技能卡」即可發動暴擊擊倒魔王；選錯則會遭到魔王反擊喔！',
-      s4: '【機器人迷宮脫逃｜共 3 題】小派機器人要連續穿越 3 座能量迷宮抵達綠色傳送門 🌀！\n① 先修正右側 Python 導航晶片寫反的運算子（可隨時按「🧪 試跑模擬」觀察機器人走法）。\n② 再點擊左側地圖上機器人最終會停下的傳送門格子，啟動導航過關！'
+      s4: '【機器人尋寶導航｜共 3 題】透過點選右側 Python 指令卡來編寫機器人移動程式！\n① 依序點選指令卡加入程式區（若使用 for 迴圈，請按「縮排 ▶」把重複動作縮排進迴圈內）。\n② 讓機器人避開 🔥 火焰陷阱、收集地圖上所有 💎 寶石後前往 🏁 標示終點，即可過關！'
     },
     blanks: [
       { lineIndex: 2, target: '**', options: ['**', '*', '//', '%'] },
@@ -324,118 +324,137 @@ function getDefaultUnitConfig() {
       }
     ],
     robotMaze: {
-      description: '小派機器人要穿越能量迷宮抵達綠色傳送門 🌀！但導航晶片裡的條件判斷寫反了，請先在右側修正 Python 程式，再點擊地圖上機器人最終會停下的傳送門格子！',
+      mode: 'command_builder',
+      title: '第 1 題：直線轉彎收集寶石',
+      description: '【第 1 / 3 題】小派機器人從左下角面向「上方 (↑)」出發！請點選右側 Python 指令控制機器人避開 🔥 陷阱，沿途收集 2 顆 💎 寶石後前往標示的 🏁 終點 (2, 5)！',
       gridSize: 5,
       start: { r: 4, c: 0, dir: 'U' },
-      goal: { r: 1, c: 3 },
+      goal: { r: 1, c: 4 },
       traps: [
-        { r: 2, c: 1 },
-        { r: 3, c: 2 },
+        { r: 3, c: 1 },
+        { r: 2, c: 2 },
         { r: 0, c: 2 },
-        { r: 1, c: 4 }
+        { r: 3, c: 3 }
       ],
       gems: [
-        { r: 1, c: 1 },
+        { r: 2, c: 0 },
         { r: 1, c: 2 }
       ],
-      energy: 22,
-      codeLines: [
-        'energy = 22',
-        'for step in range(3):',
-        '    前進 1 格()',
-        'if energy < 20:',
-        '    右轉 90 度()',
-        '    前進 3 格()',
-        'else:',
-        '    左轉 90 度()',
-        '    前進 1 格()'
+      availableBlocks: [
+        '前進 1 格()',
+        '前進 2 格()',
+        '前進 3 格()',
+        '右轉 90 度()',
+        '左轉 90 度()'
       ],
-      fixLineIndex: 3,
-      bugToken: '<',
-      correctToken: '>',
-      tokenOptions: ['<', '>', '==', '<='],
-      explanation: '因為 energy = 22 大於 20，條件應改為 if energy > 20: 才會進入右轉並前進 3 格，沿途收集寶石並順利抵達傳送門！'
+      maxLines: 8,
+      sampleSolution: [
+        '前進 3 格()',
+        '右轉 90 度()',
+        '前進 2 格()',
+        '前進 2 格()'
+      ],
+      codeLines: [
+        '前進 3 格()',
+        '右轉 90 度()',
+        '前進 2 格()',
+        '前進 2 格()'
+      ],
+      explanation: '從 (5,1) 朝上先「前進 3 格()」收第 1 顆寶石到達 (2,1)，再「右轉 90 度()」朝右連續「前進 2 格()」兩次收第 2 顆寶石並抵達終點 (2,5)！'
     },
     robotMazes: [
       {
-        title: '第 1 題：基礎條件轉向',
-        description: '【第 1 / 3 題】小派機器人要穿越能量迷宮抵達綠色傳送門 🌀！但導航晶片裡的條件判斷寫反了，請先在右側修正 Python 程式，再點擊地圖上機器人最終會停下的傳送門格子！',
+        mode: 'command_builder',
+        title: '第 1 題：直線轉彎收集寶石',
+        description: '【第 1 / 3 題】小派機器人從左下角面向「上方 (↑)」出發！請點選右側 Python 指令控制機器人避開 🔥 陷阱，沿途收集 2 顆 💎 寶石後前往標示的 🏁 終點 (2, 5)！',
         gridSize: 5,
         start: { r: 4, c: 0, dir: 'U' },
-        goal: { r: 1, c: 3 },
+        goal: { r: 1, c: 4 },
         traps: [
-          { r: 2, c: 1 },
-          { r: 3, c: 2 },
+          { r: 3, c: 1 },
+          { r: 2, c: 2 },
           { r: 0, c: 2 },
-          { r: 1, c: 4 }
+          { r: 3, c: 3 }
         ],
         gems: [
-          { r: 1, c: 1 },
+          { r: 2, c: 0 },
           { r: 1, c: 2 }
         ],
-        energy: 22,
-        codeLines: [
-          'energy = 22',
-          'for step in range(3):',
-          '    前進 1 格()',
-          'if energy < 20:',
-          '    右轉 90 度()',
-          '    前進 3 格()',
-          'else:',
-          '    左轉 90 度()',
-          '    前進 1 格()'
+        availableBlocks: [
+          '前進 1 格()',
+          '前進 2 格()',
+          '前進 3 格()',
+          '右轉 90 度()',
+          '左轉 90 度()'
         ],
-        fixLineIndex: 3,
-        bugToken: '<',
-        correctToken: '>',
-        tokenOptions: ['<', '>', '==', '<='],
-        explanation: '因為 energy = 22 大於 20，條件應改為 if energy > 20: 才會進入右轉並前進 3 格抵達傳送門！'
+        maxLines: 8,
+        sampleSolution: [
+          '前進 3 格()',
+          '右轉 90 度()',
+          '前進 2 格()',
+          '前進 2 格()'
+        ],
+        codeLines: [
+          '前進 3 格()',
+          '右轉 90 度()',
+          '前進 2 格()',
+          '前進 2 格()'
+        ],
+        explanation: '從 (5,1) 朝上先「前進 3 格()」收第 1 顆寶石到達 (2,1)，再「右轉 90 度()」朝右連續「前進 2 格()」兩次收第 2 顆寶石並抵達終點 (2,5)！'
       },
       {
-        title: '第 2 題：閃避火焰陷阱',
-        description: '【第 2 / 3 題】迷宮左側出現火焰陷阱 🔥！請修正護盾變數 shield 的條件判斷，讓機器人避開陷阱、繞道收集寶石並抵達左上方的傳送門 🌀！',
+        mode: 'command_builder',
+        title: '第 2 題：善用迴圈閃避陷阱',
+        description: '【第 2 / 3 題】地圖中央布滿 🔥 火焰陷阱，且最多只能寫 7 行程式！請善用 `for i in range(4):` 搭配縮排，讓機器人沿著外圍收集 2 顆 💎 寶石並抵達左上角 🏁 終點 (1, 1)！',
         gridSize: 5,
         start: { r: 4, c: 4, dir: 'U' },
-        goal: { r: 0, c: 1 },
+        goal: { r: 0, c: 0 },
         traps: [
+          { r: 3, c: 3 },
           { r: 2, c: 3 },
           { r: 1, c: 2 },
-          { r: 3, c: 1 },
-          { r: 4, c: 2 }
+          { r: 2, c: 1 }
         ],
         gems: [
           { r: 2, c: 4 },
-          { r: 0, c: 3 }
+          { r: 0, c: 2 }
         ],
-        energy: 15,
-        codeLines: [
-          'shield = 15',
-          'for step in range(2):',
+        availableBlocks: [
+          'for i in range(4):',
+          'for i in range(2):',
+          '前進 1 格()',
+          '左轉 90 度()',
+          '右轉 90 度()'
+        ],
+        maxLines: 7,
+        sampleSolution: [
+          'for i in range(4):',
           '    前進 1 格()',
-          'if shield > 20:',
-          '    前進 2 格()',
-          '    左轉 90 度()',
-          '    前進 3 格()',
-          'else:',
-          '    左轉 90 度()',
+          '左轉 90 度()',
+          'for i in range(4):',
           '    前進 1 格()'
         ],
-        fixLineIndex: 3,
-        bugToken: '>',
-        correctToken: '<',
-        tokenOptions: ['>', '<', '==', '>='],
-        explanation: '因為 shield = 15 小於 20，將條件改為 if shield < 20: 才能繼續前進繞過陷阱並左轉抵達傳送門！'
+        codeLines: [
+          'for i in range(4):',
+          '    前進 1 格()',
+          '左轉 90 度()',
+          'for i in range(4):',
+          '    前進 1 格()'
+        ],
+        explanation: '用 for i in range(4): 重複「前進 1 格()」直達 (1,5) 收第 1 顆寶石，接著「左轉 90 度()」再用一次 for i in range(4): 收第 2 顆寶石並抵達 (1,1) 終點！'
       },
       {
-        title: '第 3 題：雙迴圈終點巡航',
-        description: '【第 3 / 3 題】最終關卡！機器人從左上角面向右方出發，請修正最後的相等判斷，讓它在雙迴圈巡航後正確轉彎進入右下角傳送門 🌀！',
+        mode: 'command_builder',
+        title: '第 3 題：多轉向迴圈尋寶挑戰',
+        description: '【第 3 / 3 題】最終尋寶任務！機器人從左上角面向「右方 (→)」出發，請組合迴圈與左右轉向程式碼，避開火焰陷阱並依序收齊 3 顆 💎 寶石後前往右下角 🏁 終點 (5, 5)！',
         gridSize: 5,
         start: { r: 0, c: 0, dir: 'R' },
         goal: { r: 4, c: 4 },
         traps: [
-          { r: 4, c: 1 },
-          { r: 1, c: 4 },
-          { r: 2, c: 0 },
+          { r: 1, c: 1 },
+          { r: 0, c: 4 },
+          { r: 3, c: 1 },
+          { r: 2, c: 4 },
           { r: 3, c: 3 }
         ],
         gems: [
@@ -443,26 +462,37 @@ function getDefaultUnitConfig() {
           { r: 2, c: 2 },
           { r: 4, c: 3 }
         ],
-        energy: 30,
-        codeLines: [
-          'power = 30',
+        availableBlocks: [
+          'for i in range(2):',
+          'for i in range(3):',
+          'for i in range(4):',
+          '前進 1 格()',
+          '前進 2 格()',
+          '右轉 90 度()',
+          '左轉 90 度()'
+        ],
+        maxLines: 9,
+        sampleSolution: [
           'for i in range(2):',
           '    前進 1 格()',
           '右轉 90 度()',
-          'for j in range(4):',
+          'for i in range(4):',
           '    前進 1 格()',
-          'if power != 30:',
-          '    左轉 90 度()',
-          '    前進 2 格()',
-          'else:',
-          '    右轉 90 度()',
+          '左轉 90 度()',
+          'for i in range(2):',
           '    前進 1 格()'
         ],
-        fixLineIndex: 6,
-        bugToken: '!=',
-        correctToken: '==',
-        tokenOptions: ['!=', '==', '>', '<'],
-        explanation: 'power 等於 30，因此應改為 if power == 30: 才會往左轉朝向右側前進 2 格抵達 (5, 5) 傳送門！'
+        codeLines: [
+          'for i in range(2):',
+          '    前進 1 格()',
+          '右轉 90 度()',
+          'for i in range(4):',
+          '    前進 1 格()',
+          '左轉 90 度()',
+          'for i in range(2):',
+          '    前進 1 格()'
+        ],
+        explanation: '先朝右走 2 格收第 1 顆寶石，右轉朝下走 4 格收第 2 顆寶石到達 (5,3)，再左轉朝右走 2 格收第 3 顆寶石並進入終點 (5,5)！'
       }
     ]
   };
@@ -1883,4 +1913,14 @@ function runTeacherAiAdjustServer(password, payload) {
   } catch (err) {
     return { success: false, message: '伺服器呼叫 Gemini AI 發生錯誤：' + err.message };
   }
+}
+
+/**
+ * 專供部署者在 Apps Script 編輯器手動執行，用來觸發與驗證 UrlFetchApp 外部連線授權
+ */
+function authorizeExternalRequest() {
+  const res = UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
+  const code = res.getResponseCode();
+  Logger.log('UrlFetchApp 授權驗證成功，HTTP 狀態碼：' + code);
+  return { ok: true, statusCode: code };
 }

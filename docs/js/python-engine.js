@@ -185,42 +185,70 @@
   }
 
 
-  function simulateRobotPath(mazeCfg, chosenOperator) {
-    const size = mazeCfg.gridSize || 5;
-    const trapSet = new Set((mazeCfg.traps || []).map(function(t) { return t.r + ',' + t.c; }));
-    const goalKey = mazeCfg.goal.r + ',' + mazeCfg.goal.c;
+  function simulateRobotProgram(mazeCfg, programLines) {
+    const size = (mazeCfg && mazeCfg.gridSize) || 5;
+    const trapSet = new Set(((mazeCfg && mazeCfg.traps) || []).map(function(t) { return t.r + ',' + t.c; }));
+    const gemSet = new Set(((mazeCfg && mazeCfg.gems) || []).map(function(g) { return g.r + ',' + g.c; }));
+    const goalObj = (mazeCfg && mazeCfg.goal) || { r: 0, c: 0 };
+    const startObj = (mazeCfg && mazeCfg.start) || { r: 4, c: 0, dir: 'U' };
+    const goalKey = goalObj.r + ',' + goalObj.c;
 
-    let r = mazeCfg.start.r;
-    let c = mazeCfg.start.c;
-    let dir = mazeCfg.start.dir || 'U';
-    const frames = [{ r: r, c: c, dir: dir, status: 'start' }];
+    let r = Number(startObj.r) || 0;
+    let c = Number(startObj.c) || 0;
+    let dir = startObj.dir || 'U';
+    const collectedGems = new Set();
+    const startKey = r + ',' + c;
+    if (gemSet.has(startKey)) collectedGems.add(startKey);
 
-    const fixIdx = Number(mazeCfg.fixLineIndex || 0);
-    const bugTok = String(mazeCfg.bugToken || '<');
-    const rawLines = (mazeCfg.codeLines || []).map(function(line, idx) {
-      if (idx === fixIdx) {
-        const span = findPythonTokenSpan(line, bugTok, 0);
-        if (span) {
-          return line.slice(0, span.start) + chosenOperator + line.slice(span.end);
-        }
-        if (line.includes(bugTok)) {
-          return line.replace(bugTok, chosenOperator);
-        }
-      }
-      return line;
+    const frames = [{
+      r: r,
+      c: c,
+      dir: dir,
+      status: 'start',
+      lineIndex: -1,
+      collectedGems: Array.from(collectedGems),
+      justCollectedGem: gemSet.has(startKey)
+    }];
+
+    const inputItems = Array.isArray(programLines) ? programLines : [];
+    const rawStrings = inputItems.map(function(item) {
+      if (typeof item === 'string') return item;
+      const indentLevel = Math.max(0, Number(item && item.indent) || 0);
+      return '    '.repeat(indentLevel) + String((item && item.text) || '').trim();
     });
 
-    const env = {};
-    const mazeIndentUnit = detectIndentUnit(rawLines);
-    const parsed = rawLines.map(function(raw) {
-      const normalized = raw.replace(/\t/g, '    ');
-      return {
+    const mazeIndentUnit = detectIndentUnit(rawStrings);
+    const parsed = [];
+    rawStrings.forEach(function(raw, origIdx) {
+      const normalized = String(raw || '').replace(/\t/g, '    ');
+      const cleaned = stripPythonInlineComment(normalized).trim();
+      if (!cleaned || cleaned.startsWith('#')) return;
+      parsed.push({
+        origIdx: origIdx,
         indent: Math.floor((normalized.match(/^ */)[0].length) / mazeIndentUnit),
-        text: stripPythonInlineComment(normalized).trim()
-      };
-    }).filter(function(l) { return l.text && !l.text.startsWith('#'); });
+        text: cleaned
+      });
+    });
 
+    if (parsed.length === 0) {
+      return {
+        frames: frames,
+        finalPos: frames[0],
+        haltedReason: 'empty',
+        errorLineIndex: -1,
+        collectedGems: Array.from(collectedGems),
+        totalGems: gemSet.size,
+        allGemsCollected: gemSet.size === 0,
+        reachedGoal: false,
+        missionComplete: false
+      };
+    }
+
+    const env = {};
     let haltedReason = '';
+    let errorLineIndex = -1;
+    let totalActionSteps = 0;
+    const MAX_ACTION_STEPS = 80;
 
     function turnRight(d) {
       return d === 'U' ? 'R' : (d === 'R' ? 'D' : (d === 'D' ? 'L' : 'U'));
@@ -228,14 +256,30 @@
     function turnLeft(d) {
       return d === 'U' ? 'L' : (d === 'L' ? 'D' : (d === 'D' ? 'R' : 'U'));
     }
-    function stepForward(steps) {
-      for (let s = 0; s < steps; s++) {
+    function stepForward(steps, lineIdx) {
+      const count = Math.max(1, Math.min(10, Number(steps) || 1));
+      for (let s = 0; s < count; s++) {
         if (haltedReason) return;
+        totalActionSteps++;
+        if (totalActionSteps > MAX_ACTION_STEPS) {
+          haltedReason = 'limit';
+          errorLineIndex = lineIdx;
+          return;
+        }
         const nr = r + (dir === 'U' ? -1 : (dir === 'D' ? 1 : 0));
         const nc = c + (dir === 'R' ? 1 : (dir === 'L' ? -1 : 0));
         if (nr < 0 || nr >= size || nc < 0 || nc >= size) {
           haltedReason = 'wall';
-          frames.push({ r: r, c: c, dir: dir, status: 'wall' });
+          errorLineIndex = lineIdx;
+          frames.push({
+            r: r,
+            c: c,
+            dir: dir,
+            status: 'wall',
+            lineIndex: lineIdx,
+            collectedGems: Array.from(collectedGems),
+            justCollectedGem: false
+          });
           return;
         }
         r = nr;
@@ -243,10 +287,33 @@
         const key = r + ',' + c;
         if (trapSet.has(key)) {
           haltedReason = 'trap';
-          frames.push({ r: r, c: c, dir: dir, status: 'trap' });
+          errorLineIndex = lineIdx;
+          frames.push({
+            r: r,
+            c: c,
+            dir: dir,
+            status: 'trap',
+            lineIndex: lineIdx,
+            collectedGems: Array.from(collectedGems),
+            justCollectedGem: false
+          });
           return;
         }
-        frames.push({ r: r, c: c, dir: dir, status: (key === goalKey ? 'goal' : 'move') });
+        let justCollected = false;
+        if (gemSet.has(key) && !collectedGems.has(key)) {
+          collectedGems.add(key);
+          justCollected = true;
+        }
+        const stepStatus = justCollected ? 'gem' : (key === goalKey ? 'goal' : 'move');
+        frames.push({
+          r: r,
+          c: c,
+          dir: dir,
+          status: stepStatus,
+          lineIndex: lineIdx,
+          collectedGems: Array.from(collectedGems),
+          justCollectedGem: justCollected
+        });
       }
     }
 
@@ -257,15 +324,25 @@
       while (i < parsed.length && !haltedReason) {
         const line = parsed[i];
         if (line.indent < baseIndent) break;
-        if (line.indent > baseIndent) { i++; continue; }
+        if (line.indent > baseIndent) {
+          haltedReason = 'indent';
+          errorLineIndex = line.origIdx;
+          return;
+        }
 
         const t = line.text;
+        const lineIdx = line.origIdx;
         if (t.startsWith('if ') && t.endsWith(':')) {
           const cond = t.slice(3, -1).trim();
           let res = false;
           try { res = Boolean(safeEvalPythonExpr(cond, env)); } catch (e) {}
           lastIfMatched = res;
           i++;
+          if (i >= parsed.length || parsed[i].indent <= baseIndent) {
+            haltedReason = 'indent';
+            errorLineIndex = lineIdx;
+            return;
+          }
           if (res) execBlock(i, baseIndent + 1);
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
         } else if (t.startsWith('elif ') && t.endsWith(':')) {
@@ -276,16 +353,31 @@
             if (res) lastIfMatched = true;
           }
           i++;
+          if (i >= parsed.length || parsed[i].indent <= baseIndent) {
+            haltedReason = 'indent';
+            errorLineIndex = lineIdx;
+            return;
+          }
           if (res) execBlock(i, baseIndent + 1);
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
         } else if (t === 'else:') {
           const enterElse = !lastIfMatched;
           i++;
+          if (i >= parsed.length || parsed[i].indent <= baseIndent) {
+            haltedReason = 'indent';
+            errorLineIndex = lineIdx;
+            return;
+          }
           if (enterElse) execBlock(i, baseIndent + 1);
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
         } else if (t.startsWith('for ') && t.includes('range(') && t.endsWith(':')) {
           const m = t.match(/^for\s+([a-zA-Z_]\w*)\s+in\s+range\(([^)]+)\):/);
           i++;
+          if (i >= parsed.length || parsed[i].indent <= baseIndent) {
+            haltedReason = 'indent';
+            errorLineIndex = lineIdx;
+            return;
+          }
           if (m) {
             const loopVar = m[1];
             const args = m[2].split(',').map(function(a) { return Number(safeEvalPythonExpr(a.trim(), env)); });
@@ -303,17 +395,35 @@
             }
           }
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
-        } else if (t.startsWith('前進')) {
+        } else if (t.startsWith('前進') || /^(?:move_forward|forward)\s*\(/.test(t)) {
           const m = t.match(/(\d+)/);
-          stepForward(m ? Number(m[1]) : 1);
+          stepForward(m ? Number(m[1]) : 1, lineIdx);
           i++;
-        } else if (t.startsWith('右轉')) {
+        } else if (t.startsWith('右轉') || /^turn_right\s*\(/.test(t)) {
+          totalActionSteps++;
           dir = turnRight(dir);
-          frames.push({ r: r, c: c, dir: dir, status: 'turn' });
+          frames.push({
+            r: r,
+            c: c,
+            dir: dir,
+            status: 'turn',
+            lineIndex: lineIdx,
+            collectedGems: Array.from(collectedGems),
+            justCollectedGem: false
+          });
           i++;
-        } else if (t.startsWith('左轉')) {
+        } else if (t.startsWith('左轉') || /^turn_left\s*\(/.test(t)) {
+          totalActionSteps++;
           dir = turnLeft(dir);
-          frames.push({ r: r, c: c, dir: dir, status: 'turn' });
+          frames.push({
+            r: r,
+            c: c,
+            dir: dir,
+            status: 'turn',
+            lineIndex: lineIdx,
+            collectedGems: Array.from(collectedGems),
+            justCollectedGem: false
+          });
           i++;
         } else if (/^[a-zA-Z_]\w*\s*(\+=|-=|\*=|\/=|\/\/=|%=|=)(?!=)/.test(t)) {
           const mAssign = t.match(/^([a-zA-Z_]\w*)\s*(\+=|-=|\*=|\/=|\/\/=|%=|=)\s*(.+)$/);
@@ -343,12 +453,37 @@
 
     execBlock(0, 0);
     const finalFrame = frames[frames.length - 1];
+    const reachedGoal = (!haltedReason && (finalFrame.r + ',' + finalFrame.c) === goalKey);
+    const allGemsCollected = collectedGems.size === gemSet.size;
     return {
       frames: frames,
       finalPos: finalFrame,
       haltedReason: haltedReason,
-      reachedGoal: (!haltedReason && (finalFrame.r + ',' + finalFrame.c) === goalKey)
+      errorLineIndex: errorLineIndex,
+      collectedGems: Array.from(collectedGems),
+      totalGems: gemSet.size,
+      allGemsCollected: allGemsCollected,
+      reachedGoal: reachedGoal,
+      missionComplete: reachedGoal && allGemsCollected
     };
+  }
+
+  function simulateRobotPath(mazeCfg, chosenOperator) {
+    const fixIdx = Number((mazeCfg && mazeCfg.fixLineIndex) || 0);
+    const bugTok = String((mazeCfg && mazeCfg.bugToken) || '<');
+    const rawLines = ((mazeCfg && mazeCfg.codeLines) || []).map(function(line, idx) {
+      if (chosenOperator != null && idx === fixIdx) {
+        const span = findPythonTokenSpan(line, bugTok, 0);
+        if (span) {
+          return line.slice(0, span.start) + chosenOperator + line.slice(span.end);
+        }
+        if (line.includes(bugTok)) {
+          return line.replace(bugTok, chosenOperator);
+        }
+      }
+      return line;
+    });
+    return simulateRobotProgram(mazeCfg, rawLines);
   }
 
 
@@ -365,89 +500,12 @@
     const traceA = simulatePythonTrace(lines, inputVars, presetA, '測資 A：情境一');
     const traceB = simulatePythonTrace(lines, inputVars, presetB, '測資 B（平行變化題）：情境二');
 
-    // 根據本週程式碼的變數與條件，自動生成第四關「機器人迷宮脫逃」3 題晶片程式
-    let mazeVar = 'energy';
-    let mazeVal = 22;
-    let mazeCorrectOp = '>';
-    let mazeBugOp = '<';
-    let mazeThreshold = 20;
-    let mazeOpts = ['<', '>', '==', '<='];
-
-    for (let i = 0; i < lines.length; i++) {
-      const m = lines[i].trim().match(/^(?:if|elif)\s+([a-zA-Z_]\w*)\s*(<=|>=|<|>|==)\s*(\d+(?:\.\d+)?)\s*:/);
-      if (m) {
-        mazeVar = m[1];
-        mazeCorrectOp = m[2];
-        mazeThreshold = Number(m[3]);
-        if (mazeCorrectOp === '<') {
-          mazeVal = Math.max(1, Math.floor(mazeThreshold - 3));
-          mazeBugOp = '>';
-          mazeOpts = ['>', '<', '==', '>='];
-        } else if (mazeCorrectOp === '<=') {
-          mazeVal = mazeThreshold;
-          mazeBugOp = '>';
-          mazeOpts = ['>', '<=', '<', '!='];
-        } else if (mazeCorrectOp === '>') {
-          mazeVal = Math.floor(mazeThreshold + 4);
-          mazeBugOp = '<';
-          mazeOpts = ['<', '>', '==', '<='];
-        } else if (mazeCorrectOp === '>=') {
-          mazeVal = mazeThreshold;
-          mazeBugOp = '<';
-          mazeOpts = ['<', '>=', '>', '!='];
-        } else {
-          mazeVal = mazeThreshold;
-          mazeBugOp = '!=';
-          mazeOpts = ['!=', '==', '>', '<'];
-        }
-        break;
-      }
-    }
-
-    const generatedMaze1 = {
-      title: '第 1 題：基礎條件轉向',
-      description: '【第 1 / 3 題】小派機器人要穿越能量迷宮抵達綠色傳送門 🌀！導航晶片參考了本週的「' + mazeVar + '」條件判斷，但比較符號寫反了，請先在右側修正運算子，再點擊傳送門格子！',
-      gridSize: 5,
-      start: { r: 4, c: 0, dir: 'U' },
-      goal: { r: 1, c: 3 },
-      traps: [
-        { r: 2, c: 1 },
-        { r: 3, c: 2 },
-        { r: 0, c: 2 },
-        { r: 1, c: 4 }
-      ],
-      gems: [
-        { r: 1, c: 1 },
-        { r: 1, c: 2 }
-      ],
-      energy: mazeVal,
-      codeLines: [
-        mazeVar + ' = ' + mazeVal,
-        'for step in range(3):',
-        '    前進 1 格()',
-        'if ' + mazeVar + ' ' + mazeBugOp + ' ' + mazeThreshold + ':',
-        '    右轉 90 度()',
-        '    前進 3 格()',
-        'else:',
-        '    左轉 90 度()',
-        '    前進 1 格()'
-      ],
-      fixLineIndex: 3,
-      bugToken: mazeBugOp,
-      correctToken: mazeCorrectOp,
-      tokenOptions: mazeOpts,
-      explanation: '目前 ' + mazeVar + ' = ' + mazeVal + '，條件應改為 if ' + mazeVar + ' ' + mazeCorrectOp + ' ' + mazeThreshold + ': 才會右轉前進 3 格並抵達傳送門！'
-    };
-
-    const generatedMazes = [
-      generatedMaze1,
-      JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes[1])),
-      JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes[2]))
-    ];
+    // 第四關：機器人尋寶導航 3 題漸進關卡（讓學生選擇程式碼控制機器人收齊寶石並抵達終點）
+    const generatedMazes = JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes));
 
     return {
       traceScenarios: [traceA, traceB],
-      robotMaze: generatedMaze1,
+      robotMaze: generatedMazes[0],
       robotMazes: generatedMazes
     };
   }

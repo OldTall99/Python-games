@@ -4,7 +4,7 @@
     s1: '先閱讀整段程式碼的流程，再為藍色的下拉選單挑選出正確的 Python 運算子或關鍵字！',
     s2: '裡面藏了 1 行無效干擾積木，請先按「🚫 排除」移至下方排除區；其餘積木可用滑鼠拖曳調整順序，並記得冒號 : 的下一行要按「縮排 ▶」！',
     s3: '【邏輯詠唱戰｜共 5 回合】化身邏輯勇者討伐 Bug 魔王！觀察目前魔力變數與黃色「⚡ 詠唱中」游標指到的那一行，連續 5 回合點擊正確的「詠唱技能卡」即可發動暴擊擊倒魔王；選錯則會遭到魔王反擊喔！',
-    s4: '【機器人迷宮脫逃｜共 3 題】小派機器人要連續穿越 3 座能量迷宮抵達綠色傳送門 🌀！\n① 先修正右側 Python 導航晶片寫反的運算子（可隨時按「🧪 試跑模擬」觀察機器人走法）。\n② 再點擊左側地圖上機器人最終會停下的傳送門格子，啟動導航依序突破 3 題即可過關！'
+    s4: '【機器人尋寶導航｜共 3 題】透過點選右側 Python 指令卡來編寫機器人移動程式！\n① 依序點選指令卡加入程式區（若使用 for 迴圈，請按「縮排 ▶」把重複動作縮排進迴圈內）。\n② 讓機器人避開 🔥 火焰陷阱、收集地圖上所有 💎 寶石後前往 🏁 標示終點，即可過關！'
   };
 
   // Google 雲端硬碟首頁橫幅圖片自動備援載入器（首筆與 <img> 初始 src 對齊，避免重複載入同一失效連結）
@@ -152,118 +152,137 @@
       }
     ],
     robotMaze: {
-      description: '小派機器人要穿越能量迷宮抵達綠色傳送門 🌀！但導航晶片裡的條件判斷寫反了，請先在右側修正 Python 程式，再點擊地圖上機器人最終會停下的傳送門格子！',
+      mode: 'command_builder',
+      title: '第 1 題：直線轉彎收集寶石',
+      description: '【第 1 / 3 題】小派機器人從左下角面向「上方 (↑)」出發！請點選右側 Python 指令控制機器人避開 🔥 陷阱，沿途收集 2 顆 💎 寶石後前往標示的 🏁 終點 (2, 5)！',
       gridSize: 5,
       start: { r: 4, c: 0, dir: 'U' },
-      goal: { r: 1, c: 3 },
+      goal: { r: 1, c: 4 },
       traps: [
-        { r: 2, c: 1 },
-        { r: 3, c: 2 },
+        { r: 3, c: 1 },
+        { r: 2, c: 2 },
         { r: 0, c: 2 },
-        { r: 1, c: 4 }
+        { r: 3, c: 3 }
       ],
       gems: [
-        { r: 1, c: 1 },
+        { r: 2, c: 0 },
         { r: 1, c: 2 }
       ],
-      energy: 22,
-      codeLines: [
-        'energy = 22',
-        'for step in range(3):',
-        '    前進 1 格()',
-        'if energy < 20:',
-        '    右轉 90 度()',
-        '    前進 3 格()',
-        'else:',
-        '    左轉 90 度()',
-        '    前進 1 格()'
+      availableBlocks: [
+        '前進 1 格()',
+        '前進 2 格()',
+        '前進 3 格()',
+        '右轉 90 度()',
+        '左轉 90 度()'
       ],
-      fixLineIndex: 3,
-      bugToken: '<',
-      correctToken: '>',
-      tokenOptions: ['<', '>', '==', '<='],
-      explanation: '因為 energy = 22 大於 20，條件應改為 if energy > 20: 才會進入右轉並前進 3 格，沿途收集寶石並順利抵達傳送門！'
+      maxLines: 8,
+      sampleSolution: [
+        '前進 3 格()',
+        '右轉 90 度()',
+        '前進 2 格()',
+        '前進 2 格()'
+      ],
+      codeLines: [
+        '前進 3 格()',
+        '右轉 90 度()',
+        '前進 2 格()',
+        '前進 2 格()'
+      ],
+      explanation: '從 (5,1) 朝上先「前進 3 格()」收第 1 顆寶石到達 (2,1)，再「右轉 90 度()」朝右連續「前進 2 格()」兩次收第 2 顆寶石並抵達終點 (2,5)！'
     },
     robotMazes: [
       {
-        title: '第 1 題：基礎條件轉向',
-        description: '【第 1 / 3 題】小派機器人要穿越能量迷宮抵達綠色傳送門 🌀！但導航晶片裡的條件判斷寫反了，請先在右側修正 Python 程式，再點擊地圖上機器人最終會停下的傳送門格子！',
+        mode: 'command_builder',
+        title: '第 1 題：直線轉彎收集寶石',
+        description: '【第 1 / 3 題】小派機器人從左下角面向「上方 (↑)」出發！請點選右側 Python 指令控制機器人避開 🔥 陷阱，沿途收集 2 顆 💎 寶石後前往標示的 🏁 終點 (2, 5)！',
         gridSize: 5,
         start: { r: 4, c: 0, dir: 'U' },
-        goal: { r: 1, c: 3 },
+        goal: { r: 1, c: 4 },
         traps: [
-          { r: 2, c: 1 },
-          { r: 3, c: 2 },
+          { r: 3, c: 1 },
+          { r: 2, c: 2 },
           { r: 0, c: 2 },
-          { r: 1, c: 4 }
+          { r: 3, c: 3 }
         ],
         gems: [
-          { r: 1, c: 1 },
+          { r: 2, c: 0 },
           { r: 1, c: 2 }
         ],
-        energy: 22,
-        codeLines: [
-          'energy = 22',
-          'for step in range(3):',
-          '    前進 1 格()',
-          'if energy < 20:',
-          '    右轉 90 度()',
-          '    前進 3 格()',
-          'else:',
-          '    左轉 90 度()',
-          '    前進 1 格()'
+        availableBlocks: [
+          '前進 1 格()',
+          '前進 2 格()',
+          '前進 3 格()',
+          '右轉 90 度()',
+          '左轉 90 度()'
         ],
-        fixLineIndex: 3,
-        bugToken: '<',
-        correctToken: '>',
-        tokenOptions: ['<', '>', '==', '<='],
-        explanation: '因為 energy = 22 大於 20，條件應改為 if energy > 20: 才會進入右轉並前進 3 格抵達傳送門！'
+        maxLines: 8,
+        sampleSolution: [
+          '前進 3 格()',
+          '右轉 90 度()',
+          '前進 2 格()',
+          '前進 2 格()'
+        ],
+        codeLines: [
+          '前進 3 格()',
+          '右轉 90 度()',
+          '前進 2 格()',
+          '前進 2 格()'
+        ],
+        explanation: '從 (5,1) 朝上先「前進 3 格()」收第 1 顆寶石到達 (2,1)，再「右轉 90 度()」朝右連續「前進 2 格()」兩次收第 2 顆寶石並抵達終點 (2,5)！'
       },
       {
-        title: '第 2 題：閃避火焰陷阱',
-        description: '【第 2 / 3 題】迷宮左側出現火焰陷阱 🔥！請修正護盾變數 shield 的條件判斷，讓機器人避開陷阱、繞道收集寶石並抵達左上方的傳送門 🌀！',
+        mode: 'command_builder',
+        title: '第 2 題：善用迴圈閃避陷阱',
+        description: '【第 2 / 3 題】地圖中央布滿 🔥 火焰陷阱，且最多只能寫 7 行程式！請善用 `for i in range(4):` 搭配縮排，讓機器人沿著外圍收集 2 顆 💎 寶石並抵達左上角 🏁 終點 (1, 1)！',
         gridSize: 5,
         start: { r: 4, c: 4, dir: 'U' },
-        goal: { r: 0, c: 1 },
+        goal: { r: 0, c: 0 },
         traps: [
+          { r: 3, c: 3 },
           { r: 2, c: 3 },
           { r: 1, c: 2 },
-          { r: 3, c: 1 },
-          { r: 4, c: 2 }
+          { r: 2, c: 1 }
         ],
         gems: [
           { r: 2, c: 4 },
-          { r: 0, c: 3 }
+          { r: 0, c: 2 }
         ],
-        energy: 15,
-        codeLines: [
-          'shield = 15',
-          'for step in range(2):',
+        availableBlocks: [
+          'for i in range(4):',
+          'for i in range(2):',
+          '前進 1 格()',
+          '左轉 90 度()',
+          '右轉 90 度()'
+        ],
+        maxLines: 7,
+        sampleSolution: [
+          'for i in range(4):',
           '    前進 1 格()',
-          'if shield > 20:',
-          '    前進 2 格()',
-          '    左轉 90 度()',
-          '    前進 3 格()',
-          'else:',
-          '    左轉 90 度()',
+          '左轉 90 度()',
+          'for i in range(4):',
           '    前進 1 格()'
         ],
-        fixLineIndex: 3,
-        bugToken: '>',
-        correctToken: '<',
-        tokenOptions: ['>', '<', '==', '>='],
-        explanation: '因為 shield = 15 小於 20，將條件改為 if shield < 20: 才能繼續前進繞過陷阱並左轉抵達傳送門！'
+        codeLines: [
+          'for i in range(4):',
+          '    前進 1 格()',
+          '左轉 90 度()',
+          'for i in range(4):',
+          '    前進 1 格()'
+        ],
+        explanation: '用 for i in range(4): 重複「前進 1 格()」直達 (1,5) 收第 1 顆寶石，接著「左轉 90 度()」再用一次 for i in range(4): 收第 2 顆寶石並抵達 (1,1) 終點！'
       },
       {
-        title: '第 3 題：雙迴圈終點巡航',
-        description: '【第 3 / 3 題】最終關卡！機器人從左上角面向右方出發，請修正最後的相等判斷，讓它在雙迴圈巡航後正確轉彎進入右下角傳送門 🌀！',
+        mode: 'command_builder',
+        title: '第 3 題：多轉向迴圈尋寶挑戰',
+        description: '【第 3 / 3 題】最終尋寶任務！機器人從左上角面向「右方 (→)」出發，請組合迴圈與左右轉向程式碼，避開火焰陷阱並依序收齊 3 顆 💎 寶石後前往右下角 🏁 終點 (5, 5)！',
         gridSize: 5,
         start: { r: 0, c: 0, dir: 'R' },
         goal: { r: 4, c: 4 },
         traps: [
-          { r: 4, c: 1 },
-          { r: 1, c: 4 },
-          { r: 2, c: 0 },
+          { r: 1, c: 1 },
+          { r: 0, c: 4 },
+          { r: 3, c: 1 },
+          { r: 2, c: 4 },
           { r: 3, c: 3 }
         ],
         gems: [
@@ -271,26 +290,37 @@
           { r: 2, c: 2 },
           { r: 4, c: 3 }
         ],
-        energy: 30,
-        codeLines: [
-          'power = 30',
+        availableBlocks: [
+          'for i in range(2):',
+          'for i in range(3):',
+          'for i in range(4):',
+          '前進 1 格()',
+          '前進 2 格()',
+          '右轉 90 度()',
+          '左轉 90 度()'
+        ],
+        maxLines: 9,
+        sampleSolution: [
           'for i in range(2):',
           '    前進 1 格()',
           '右轉 90 度()',
-          'for j in range(4):',
+          'for i in range(4):',
           '    前進 1 格()',
-          'if power != 30:',
-          '    左轉 90 度()',
-          '    前進 2 格()',
-          'else:',
-          '    右轉 90 度()',
+          '左轉 90 度()',
+          'for i in range(2):',
           '    前進 1 格()'
         ],
-        fixLineIndex: 6,
-        bugToken: '!=',
-        correctToken: '==',
-        tokenOptions: ['!=', '==', '>', '<'],
-        explanation: 'power 等於 30，因此應改為 if power == 30: 才會往左轉朝向右側前進 2 格抵達 (5, 5) 傳送門！'
+        codeLines: [
+          'for i in range(2):',
+          '    前進 1 格()',
+          '右轉 90 度()',
+          'for i in range(4):',
+          '    前進 1 格()',
+          '左轉 90 度()',
+          'for i in range(2):',
+          '    前進 1 格()'
+        ],
+        explanation: '先朝右走 2 格收第 1 顆寶石，右轉朝下走 4 格收第 2 顆寶石到達 (5,3)，再左轉朝右走 2 格收第 3 顆寶石並進入終點 (5,5)！'
       }
     ]
   };
@@ -327,16 +357,19 @@
   let demonHp = 100;
   let battleCombo = 0;
 
-  // 第四關（機器人迷宮脫逃）狀態
+  // 第四關（機器人尋寶導航）狀態
   let activeMazeList = [];
   let currentMazeIndex = 0;
   let activeMazeConfig = null;
-  let selectedMazeTarget = null;
+  let mazeProgramLines = [];
+  let mazeActiveExecLineIdx = -1;
+  let mazeErrorLineIdx = -1;
   let mazeSimAnimating = false;
   let mazeAnimTimer = null;
-  let mazeFreeTrialsLeft = 1;
+  let mazeFreeTrialsLeft = 2;
   let robotCurrentPos = { r: 4, c: 0, dir: 'U' };
   let robotVisitedKeys = new Set();
+  let robotCollectedGemKeys = new Set();
   let robotCrashKey = '';
   let currentSubmissionId = '';
   let pendingFinalResult = null;
@@ -527,7 +560,10 @@
     if (el1) el1.innerHTML = '<strong>第一關暖身提示：</strong>' + formatInstructionHtml(inst.s1);
     if (el2) el2.innerHTML = '<strong>第二關結構提示：</strong>' + formatInstructionHtml(inst.s2);
     if (el3) el3.innerHTML = '<strong>第三關邏輯詠唱戰：</strong>' + formatInstructionHtml(inst.s3);
-    if (el4) el4.innerHTML = '<strong>第四關機器人迷宮脫逃：</strong>' + formatInstructionHtml(inst.s4);
+    const s4Text = (inst.s4 && !inst.s4.includes('寫反的運算子') && !inst.s4.includes('停下的傳送門格子'))
+      ? inst.s4
+      : DEFAULT_STAGE_INSTRUCTIONS.s4;
+    if (el4) el4.innerHTML = '<strong>第四關機器人尋寶導航：</strong>' + formatInstructionHtml(s4Text);
   }
 
   function resetStageInstructionsToDefault() {
@@ -1842,29 +1878,114 @@
     }
   }
 
-  /* ---------- 第四關：機器人迷宮脫逃 — 指令導航益智（共 3 題｜20分） ---------- */
+  /* ---------- 第四關：機器人尋寶導航 — 程式碼控制移動（共 3 題｜20分） ---------- */
+
+  function normalizeRobotMazeConfig(mz, idx) {
+    const fallback = JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes[idx % 3]));
+    if (!mz || typeof mz !== 'object') return fallback;
+
+    const clean = JSON.parse(JSON.stringify(mz));
+    clean.mode = 'command_builder';
+    clean.gridSize = Number(clean.gridSize) || 5;
+    clean.title = String(clean.title || fallback.title).trim();
+
+    if (!clean.start || typeof clean.start !== 'object') {
+      clean.start = JSON.parse(JSON.stringify(fallback.start));
+    } else {
+      clean.start = {
+        r: Math.max(0, Math.min(clean.gridSize - 1, Number(clean.start.r) || 0)),
+        c: Math.max(0, Math.min(clean.gridSize - 1, Number(clean.start.c) || 0)),
+        dir: ['U', 'R', 'D', 'L'].includes(clean.start.dir) ? clean.start.dir : 'U'
+      };
+    }
+
+    if (!clean.goal || typeof clean.goal !== 'object') {
+      clean.goal = JSON.parse(JSON.stringify(fallback.goal));
+    } else {
+      clean.goal = {
+        r: Math.max(0, Math.min(clean.gridSize - 1, Number(clean.goal.r) || 0)),
+        c: Math.max(0, Math.min(clean.gridSize - 1, Number(clean.goal.c) || 0))
+      };
+    }
+
+    clean.traps = Array.isArray(clean.traps)
+      ? clean.traps.map(function(t) {
+          return {
+            r: Math.max(0, Math.min(clean.gridSize - 1, Number(t && t.r) || 0)),
+            c: Math.max(0, Math.min(clean.gridSize - 1, Number(t && t.c) || 0))
+          };
+        })
+      : JSON.parse(JSON.stringify(fallback.traps));
+
+    clean.gems = Array.isArray(clean.gems)
+      ? clean.gems.map(function(g) {
+          return {
+            r: Math.max(0, Math.min(clean.gridSize - 1, Number(g && g.r) || 0)),
+            c: Math.max(0, Math.min(clean.gridSize - 1, Number(g && g.c) || 0))
+          };
+        })
+      : JSON.parse(JSON.stringify(fallback.gems));
+
+    const hasCustomBlocks = Array.isArray(clean.availableBlocks) && clean.availableBlocks.length > 0;
+    if (hasCustomBlocks) {
+      clean.availableBlocks = Array.from(new Set(
+        clean.availableBlocks.map(function(b) { return String(b || '').trim(); }).filter(Boolean)
+      ));
+    } else {
+      // 相容舊版試算表題庫：自動提供完整可通關的指令卡清單
+      const derived = [
+        'for i in range(2):',
+        'for i in range(3):',
+        'for i in range(4):',
+        '前進 1 格()',
+        '前進 2 格()',
+        '前進 3 格()',
+        '右轉 90 度()',
+        '左轉 90 度()'
+      ];
+      clean.availableBlocks = derived;
+    }
+
+    clean.maxLines = Math.max(3, Math.min(20, Number(clean.maxLines) || (hasCustomBlocks ? fallback.maxLines : 10)));
+
+    if (!Array.isArray(clean.sampleSolution) || clean.sampleSolution.length === 0) {
+      clean.sampleSolution = Array.isArray(clean.codeLines) && clean.codeLines.length > 0
+        ? clean.codeLines.slice()
+        : fallback.sampleSolution.slice();
+    }
+    if (!Array.isArray(clean.codeLines) || clean.codeLines.length === 0) {
+      clean.codeLines = clean.sampleSolution.slice();
+    }
+
+    const rawDesc = String(clean.description || '').trim();
+    if (!rawDesc || rawDesc.includes('修正運算子') || rawDesc.includes('寫反了') || rawDesc.includes('停下的傳送門格子') || rawDesc.includes('修正護盾變數') || rawDesc.includes('修正最後的相等判斷')) {
+      const gemCount = clean.gems.length;
+      const goalCoord = '(' + (clean.goal.r + 1) + ', ' + (clean.goal.c + 1) + ')';
+      clean.description = '【第 ' + (idx + 1) + ' / 3 題】機器人從 (' + (clean.start.r + 1) + ', ' + (clean.start.c + 1) + ') 面向「' + getDirChineseLabel(clean.start.dir) + '」出發！請從右側點選程式碼控制機器人避開 🔥 陷阱、收齊 ' + gemCount + ' 顆 💎 寶石後前往 🏁 終點 ' + goalCoord + '！';
+    } else {
+      clean.description = rawDesc;
+    }
+
+    clean.explanation = String(clean.explanation || fallback.explanation || '').trim();
+    return clean;
+  }
 
   function getResolvedRobotMazes(cfg) {
     const defaults = JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes));
-    if (cfg && Array.isArray(cfg.robotMazes) && cfg.robotMazes.length >= 3) {
-      return JSON.parse(JSON.stringify(cfg.robotMazes.slice(0, 3)));
-    }
-    const result = [];
+    const rawList = [];
     if (cfg && Array.isArray(cfg.robotMazes) && cfg.robotMazes.length > 0) {
-      cfg.robotMazes.forEach(function(m) {
-        if (m && Array.isArray(m.codeLines) && m.codeLines.length > 0) {
-          result.push(JSON.parse(JSON.stringify(m)));
-        }
+      cfg.robotMazes.slice(0, 3).forEach(function(m) {
+        if (m && typeof m === 'object') rawList.push(m);
       });
-    } else if (cfg && cfg.robotMaze && Array.isArray(cfg.robotMaze.codeLines) && cfg.robotMaze.codeLines.length > 0) {
-      const m0 = JSON.parse(JSON.stringify(cfg.robotMaze));
-      if (!m0.title) m0.title = '第 1 題：基礎條件轉向';
-      result.push(m0);
+    } else if (cfg && cfg.robotMaze && typeof cfg.robotMaze === 'object') {
+      rawList.push(cfg.robotMaze);
     }
-    while (result.length < 3) {
-      result.push(defaults[result.length]);
+    while (rawList.length < 3) {
+      rawList.push(defaults[rawList.length]);
     }
-    return result;
+    return rawList.map(function(m, idx) {
+      return normalizeRobotMazeConfig(m, idx);
+    });
   }
 
   function getResolvedRobotMaze(cfg) {
@@ -1882,9 +2003,9 @@
   function getMazeSubmitBtnLabel() {
     const total = activeMazeList.length || 3;
     if (currentMazeIndex < total - 1) {
-      return '🚀 啟動導航並前進下一題 (' + (currentMazeIndex + 1) + '/' + total + ') ➔';
+      return '🚀 啟動機器人並前進下一題 (' + (currentMazeIndex + 1) + '/' + total + ') ➔';
     }
-    return '🚀 啟動導航並提交過關 (' + total + '/' + total + ') ✅';
+    return '🚀 啟動機器人並提交過關 (' + total + '/' + total + ') ✅';
   }
 
   function setupStage4() {
@@ -1908,7 +2029,7 @@
         prefix = '🤖 ';
       }
       if (isTeacherPreviewMode) cls += ' preview-clickable';
-      const label = mz.title || ('第 ' + (idx + 1) + ' 題迷宮');
+      const label = mz.title || ('第 ' + (idx + 1) + ' 題尋寶');
       return '<div class="' + cls + '" onclick="handleMazePillClick(' + idx + ')">' + prefix + escapeHtml(label) + '</div>';
     }).join('');
   }
@@ -1925,6 +2046,7 @@
       mazeAnimTimer = null;
     }
     mazeSimAnimating = false;
+    mazeActiveExecLineIdx = -1;
   }
 
   function updateMazeTrialBtnLabel() {
@@ -1935,30 +2057,40 @@
     } else if (mazeFreeTrialsLeft > 0) {
       trialBtn.textContent = '🧪 試跑模擬（免費剩 ' + mazeFreeTrialsLeft + ' 次）';
     } else {
-      trialBtn.textContent = '🧪 再次試跑（將扣 2 分）';
+      trialBtn.textContent = '🧪 再次試跑（將扣 1 分）';
     }
   }
 
-  function loadCurrentMazePuzzle() {
-    stopMazeAnimation();
-    activeMazeConfig = activeMazeList[currentMazeIndex] || DEFAULT_CONFIG.robotMazes[0];
-    selectedMazeTarget = null;
-    pendingFinalResult = null;
-    mazeFreeTrialsLeft = 1;
+  function resetRobotVisualState() {
+    if (!activeMazeConfig) return;
     robotCurrentPos = {
       r: activeMazeConfig.start.r,
       c: activeMazeConfig.start.c,
       dir: activeMazeConfig.start.dir || 'U'
     };
-    robotVisitedKeys = new Set([robotCurrentPos.r + ',' + robotCurrentPos.c]);
+    const startKey = robotCurrentPos.r + ',' + robotCurrentPos.c;
+    robotVisitedKeys = new Set([startKey]);
+    robotCollectedGemKeys = new Set();
+    const gemSet = new Set((activeMazeConfig.gems || []).map(function(g) { return g.r + ',' + g.c; }));
+    if (gemSet.has(startKey)) robotCollectedGemKeys.add(startKey);
     robotCrashKey = '';
+    mazeActiveExecLineIdx = -1;
+  }
+
+  function loadCurrentMazePuzzle() {
+    stopMazeAnimation();
+    activeMazeConfig = activeMazeList[currentMazeIndex] || normalizeRobotMazeConfig(DEFAULT_CONFIG.robotMazes[0], 0);
+    mazeProgramLines = [];
+    mazeErrorLineIdx = -1;
+    pendingFinalResult = null;
+    mazeFreeTrialsLeft = 2;
+    resetRobotVisualState();
 
     renderMazeProgressBar();
     updateMazeTrialBtnLabel();
     document.getElementById('maze-task-desc').textContent = activeMazeConfig.description;
-    document.getElementById('maze-selected-coord-label').textContent = '尚未點選目標格子';
     document.getElementById('maze-sim-status').innerHTML =
-      '💡 提示：本題機器人起點面向<strong>' + getDirChineseLabel(robotCurrentPos.dir) + '</strong>。請先推演右側程式再修正運算子（每題限 1 次免費試跑，超過每次扣 2 分），再點擊左側傳送門格子提交！';
+      '💡 提示：機器人起點位於 <strong>(' + (robotCurrentPos.r + 1) + ', ' + (robotCurrentPos.c + 1) + ')</strong>、面向 <strong>' + getDirChineseLabel(robotCurrentPos.dir) + '</strong>。點選右側程式碼指令組裝程式，收集全部 💎 寶石並抵達 🏁 終點！';
 
     const fb = document.getElementById('stage4-fb');
     if (fb) fb.classList.add('hidden');
@@ -1968,53 +2100,180 @@
       submitBtn.textContent = getMazeSubmitBtnLabel();
     }
 
-    renderMazeCodeViewer();
+    renderMazeCommandPalette();
+    renderMazeProgramList();
     renderRobotMazeGrid();
     saveActiveGameSession();
   }
 
-  function renderMazeCodeViewer() {
-    const codeViewer = document.getElementById('maze-code-viewer');
-    const lines = activeMazeConfig.codeLines || [];
-    const fixIdx = Number(activeMazeConfig.fixLineIndex || 0);
-    const bugTok = String(activeMazeConfig.bugToken || '<');
-    const opts = activeMazeConfig.tokenOptions || ['<', '>', '==', '<='];
+  function getMazeCommandButtonClass(cmdText) {
+    const t = String(cmdText || '').trim();
+    if (/^(for|if|elif|else)\b/.test(t) || t.endsWith(':')) return 'maze-cmd-btn cmd-loop';
+    if (t.includes('轉') || t.includes('turn_')) return 'maze-cmd-btn cmd-turn';
+    return 'maze-cmd-btn';
+  }
 
-    codeViewer.innerHTML = lines.map(function(line, idx) {
-      const normalized = line.replace(/\t/g, '    ');
-      const leadingSpaces = normalized.match(/^ */)[0].replace(/ /g, '&nbsp;');
-      const trimmed = normalized.trim();
-      const lineNumHtml = '<span class="line-num">' + (idx + 1) + '</span>';
+  function getMazeCommandIcon(cmdText) {
+    const t = String(cmdText || '').trim();
+    if (/^for\b/.test(t)) return '🔁';
+    if (/^(if|elif|else)\b/.test(t)) return '🔀';
+    if (t.includes('右轉') || t.includes('turn_right')) return '↪️';
+    if (t.includes('左轉') || t.includes('turn_left')) return '↩️';
+    return '⬆️';
+  }
 
-      if (idx === fixIdx && trimmed.includes(bugTok)) {
-        const pos = trimmed.indexOf(bugTok);
-        const before = escapeHtml(trimmed.slice(0, pos));
-        const after = escapeHtml(trimmed.slice(pos + bugTok.length));
-        const optHtml = opts.map(function(o) {
-          const selAttr = (o === bugTok) ? ' selected' : '';
-          return '<option value="' + escapeHtml(o) + '"' + selAttr + '>' + escapeHtml(o) + '</option>';
-        }).join('');
-
-        return '<div class="code-line-row">' +
-          lineNumHtml +
-          '<span>' + leadingSpaces + before + '</span>' +
-          '<select class="blank-select" id="maze-fix-select" onchange="onMazeOperatorChange()">' + optHtml + '</select>' +
-          '<span>' + after + '</span>' +
-        '</div>';
-      }
-
-      return '<div class="code-line-row">' +
-        lineNumHtml +
-        '<span>' + leadingSpaces + escapeHtml(trimmed) + '</span>' +
-      '</div>';
+  function renderMazeCommandPalette() {
+    const paletteEl = document.getElementById('maze-command-palette');
+    if (!paletteEl || !activeMazeConfig) return;
+    const blocks = activeMazeConfig.availableBlocks || [];
+    paletteEl.innerHTML = blocks.map(function(cmd, idx) {
+      const cls = getMazeCommandButtonClass(cmd);
+      const icon = getMazeCommandIcon(cmd);
+      return '<button type="button" class="' + cls + '" onclick="appendMazeCommandByIndex(' + idx + ')"' + (mazeSimAnimating ? ' disabled' : '') + '>' +
+        '<span>' + icon + '</span><span>' + escapeHtml(cmd) + '</span>' +
+      '</button>';
     }).join('');
   }
 
-  function onMazeOperatorChange() {
-    const sel = document.getElementById('maze-fix-select');
-    if (sel) sel.classList.remove('wrong-select');
+  function appendMazeCommandByIndex(blockIdx) {
+    if (mazeSimAnimating || !activeMazeConfig) return;
+    const blocks = activeMazeConfig.availableBlocks || [];
+    const cmd = blocks[blockIdx];
+    if (!cmd) return;
+
+    const maxLines = activeMazeConfig.maxLines || 10;
+    const fb = document.getElementById('stage4-fb');
+    if (mazeProgramLines.length >= maxLines) {
+      showInlineError(fb, '⚠️ 本題最多只能使用 ' + maxLines + ' 行程式碼！可先移除多餘指令，或改用 for 迴圈精簡程式。');
+      return;
+    }
+
+    let nextIndent = 0;
+    if (mazeProgramLines.length > 0) {
+      const prev = mazeProgramLines[mazeProgramLines.length - 1];
+      if (prev.text.trim().endsWith(':')) {
+        nextIndent = Math.min(2, prev.indent + 1);
+      } else if (!cmd.trim().endsWith(':')) {
+        nextIndent = prev.indent;
+      } else {
+        nextIndent = 0;
+      }
+    }
+
+    mazeProgramLines.push({ text: cmd, indent: nextIndent });
+    mazeErrorLineIdx = -1;
+    if (fb) fb.classList.add('hidden');
+    resetRobotVisualState();
+    renderMazeProgramList();
+    renderRobotMazeGrid();
+  }
+
+  function changeMazeLineIndent(idx, delta) {
+    if (mazeSimAnimating) return;
+    const item = mazeProgramLines[idx];
+    if (!item) return;
+    item.indent = Math.max(0, Math.min(2, item.indent + delta));
+    mazeErrorLineIdx = -1;
     const fb = document.getElementById('stage4-fb');
     if (fb) fb.classList.add('hidden');
+    resetRobotVisualState();
+    renderMazeProgramList();
+    renderRobotMazeGrid();
+  }
+
+  function moveMazeProgramLine(idx, delta) {
+    if (mazeSimAnimating) return;
+    const nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= mazeProgramLines.length) return;
+    const tmp = mazeProgramLines[idx];
+    mazeProgramLines[idx] = mazeProgramLines[nextIdx];
+    mazeProgramLines[nextIdx] = tmp;
+    mazeErrorLineIdx = -1;
+    const fb = document.getElementById('stage4-fb');
+    if (fb) fb.classList.add('hidden');
+    resetRobotVisualState();
+    renderMazeProgramList();
+    renderRobotMazeGrid();
+  }
+
+  function removeMazeProgramLine(idx) {
+    if (mazeSimAnimating) return;
+    mazeProgramLines.splice(idx, 1);
+    mazeErrorLineIdx = -1;
+    const fb = document.getElementById('stage4-fb');
+    if (fb) fb.classList.add('hidden');
+    resetRobotVisualState();
+    renderMazeProgramList();
+    renderRobotMazeGrid();
+  }
+
+  function undoMazeProgramLine() {
+    if (mazeSimAnimating || mazeProgramLines.length === 0) return;
+    mazeProgramLines.pop();
+    mazeErrorLineIdx = -1;
+    const fb = document.getElementById('stage4-fb');
+    if (fb) fb.classList.add('hidden');
+    resetRobotVisualState();
+    renderMazeProgramList();
+    renderRobotMazeGrid();
+  }
+
+  function clearMazeProgram() {
+    if (mazeSimAnimating) return;
+    mazeProgramLines = [];
+    mazeErrorLineIdx = -1;
+    const fb = document.getElementById('stage4-fb');
+    if (fb) fb.classList.add('hidden');
+    resetRobotVisualState();
+    renderMazeProgramList();
+    renderRobotMazeGrid();
+  }
+
+  function renderMazeProgramList() {
+    const listEl = document.getElementById('maze-program-list');
+    const counterEl = document.getElementById('maze-line-counter');
+    if (!listEl || !activeMazeConfig) return;
+
+    const maxLines = activeMazeConfig.maxLines || 10;
+    if (counterEl) {
+      counterEl.textContent = mazeProgramLines.length + ' / ' + maxLines + ' 行';
+      counterEl.className = 'maze-line-counter' + (mazeProgramLines.length > maxLines ? ' over-limit' : '');
+    }
+
+    if (mazeProgramLines.length === 0) {
+      listEl.innerHTML = '<div class="maze-program-empty">👆 請點擊上方「步驟 1」的 Python 指令卡，組合控制機器人的移動程式！</div>';
+      return;
+    }
+
+    listEl.innerHTML = mazeProgramLines.map(function(item, idx) {
+      const isExec = (idx === mazeActiveExecLineIdx);
+      const isErr = (idx === mazeErrorLineIdx);
+      let rowCls = 'maze-prog-row';
+      if (isExec) rowCls += ' maze-prog-active';
+      else if (isErr) rowCls += ' maze-prog-error';
+
+      let indentHtml = '';
+      for (let s = 0; s < item.indent; s++) {
+        indentHtml += '<span class="maze-indent-guide" aria-hidden="true"></span>';
+      }
+
+      const disabledAttr = mazeSimAnimating ? ' disabled' : '';
+      return '<div class="' + rowCls + '">' +
+        '<div class="maze-prog-code-wrap">' +
+          '<span class="line-num" style="margin-right:0;">' + (idx + 1) + '</span>' +
+          indentHtml +
+          '<span>' + escapeHtml(item.text) + '</span>' +
+          (isExec ? '<span class="cursor-tag">▶ 執行中</span>' : '') +
+        '</div>' +
+        '<div class="maze-prog-actions">' +
+          '<button type="button" class="maze-mini-btn" title="減少縮排" onclick="changeMazeLineIndent(' + idx + ', -1)"' + (mazeSimAnimating || item.indent <= 0 ? ' disabled' : '') + '>◀</button>' +
+          '<button type="button" class="maze-mini-btn" title="增加縮排（放入迴圈內）" onclick="changeMazeLineIndent(' + idx + ', 1)"' + (mazeSimAnimating || item.indent >= 2 ? ' disabled' : '') + '>▶</button>' +
+          '<button type="button" class="maze-mini-btn" title="上移" onclick="moveMazeProgramLine(' + idx + ', -1)"' + (mazeSimAnimating || idx === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button type="button" class="maze-mini-btn" title="下移" onclick="moveMazeProgramLine(' + idx + ', 1)"' + (mazeSimAnimating || idx === mazeProgramLines.length - 1 ? ' disabled' : '') + '>↓</button>' +
+          '<button type="button" class="maze-mini-btn btn-del" title="刪除這一行" onclick="removeMazeProgramLine(' + idx + ')"' + disabledAttr + '>✕</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
   }
 
   function getDirArrow(dir) {
@@ -2023,6 +2282,29 @@
     if (dir === 'D') return '🤖⬇';
     if (dir === 'L') return '🤖⬅';
     return '🤖';
+  }
+
+  function updateMazeHud() {
+    if (!activeMazeConfig) return;
+    const totalGems = (activeMazeConfig.gems || []).length;
+    const collectedCount = robotCollectedGemKeys.size;
+    const allCollected = totalGems === 0 || collectedCount >= totalGems;
+    const gemEl = document.getElementById('maze-gem-counter');
+    const goalEl = document.getElementById('maze-goal-badge');
+
+    if (gemEl) {
+      gemEl.textContent = allCollected
+        ? '💎 寶石收集：' + collectedCount + ' / ' + totalGems + '（已收齊！）'
+        : '💎 寶石收集：' + collectedCount + ' / ' + totalGems;
+      gemEl.className = 'maze-hud-pill gem-pill' + (allCollected ? ' all-collected' : '');
+    }
+    if (goalEl) {
+      const coord = '(' + (activeMazeConfig.goal.r + 1) + ', ' + (activeMazeConfig.goal.c + 1) + ')';
+      goalEl.textContent = allCollected
+        ? '🏁 終點 ' + coord + '（可進入！）'
+        : '🏁 終點 ' + coord + '（需先收齊寶石）';
+      goalEl.className = 'maze-hud-pill goal-pill' + (allCollected ? ' goal-ready' : '');
+    }
   }
 
   function renderRobotMazeGrid() {
@@ -2034,19 +2316,25 @@
     const gemSet = new Set((activeMazeConfig.gems || []).map(function(g) { return g.r + ',' + g.c; }));
     const goalKey = activeMazeConfig.goal.r + ',' + activeMazeConfig.goal.c;
     const robotKey = robotCurrentPos.r + ',' + robotCurrentPos.c;
-    const selectedKey = selectedMazeTarget ? (selectedMazeTarget.r + ',' + selectedMazeTarget.c) : '';
+    const allGemsCollected = gemSet.size === 0 || robotCollectedGemKeys.size >= gemSet.size;
+
+    updateMazeHud();
 
     let html = '';
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const key = r + ',' + c;
+        const isGem = gemSet.has(key);
+        const isGemCollected = isGem && robotCollectedGemKeys.has(key);
+        const isGoal = key === goalKey;
+
         let cls = 'maze-cell';
         if (trapSet.has(key)) cls += ' cell-trap';
-        else if (key === goalKey) cls += ' cell-goal';
-        else if (gemSet.has(key)) cls += ' cell-gem';
+        else if (isGoal) cls += ' cell-goal' + (allGemsCollected ? ' goal-unlocked' : '');
+        else if (isGem) cls += (isGemCollected ? ' cell-gem-collected' : ' cell-gem');
 
         if (robotVisitedKeys.has(key)) cls += ' cell-visited';
-        if (key === selectedKey) cls += ' cell-selected-target';
+        if (key === robotKey) cls += ' cell-robot-now';
         if (key === robotCrashKey) cls += ' cell-crash';
 
         let icon = '';
@@ -2054,29 +2342,21 @@
           icon = '<span class="maze-entity-icon">' + getDirArrow(robotCurrentPos.dir) + '</span>';
         } else if (trapSet.has(key)) {
           icon = '<span class="maze-entity-icon">🔥</span>';
-        } else if (key === goalKey) {
-          icon = '<span class="maze-entity-icon">🌀</span>';
-        } else if (gemSet.has(key)) {
-          icon = '<span class="maze-entity-icon">💎</span>';
+        } else if (isGoal) {
+          icon = '<span class="maze-entity-icon">🏁</span>';
+        } else if (isGem) {
+          icon = '<span class="maze-entity-icon">' + (isGemCollected ? '✨' : '💎') + '</span>';
         }
 
-        html += '<div class="' + cls + '" onclick="selectMazeTile(' + r + ',' + c + ')">' +
+        const goalTag = isGoal ? '<span class="maze-goal-tag">終點</span>' : '';
+        html += '<div class="' + cls + '">' +
           '<span class="maze-coord-tag">(' + (r + 1) + ',' + (c + 1) + ')</span>' +
           icon +
+          goalTag +
         '</div>';
       }
     }
     gridEl.innerHTML = html;
-  }
-
-  function selectMazeTile(r, c) {
-    if (mazeSimAnimating) return;
-    selectedMazeTarget = { r: r, c: c };
-    document.getElementById('maze-selected-coord-label').textContent =
-      '已選定目標格子：第 ' + (r + 1) + ' 列, 第 ' + (c + 1) + ' 欄';
-    const fb = document.getElementById('stage4-fb');
-    if (fb) fb.classList.add('hidden');
-    renderRobotMazeGrid();
   }
 
   function playRobotFrames(frames, onComplete) {
@@ -2084,57 +2364,103 @@
     mazeSimAnimating = true;
     robotCrashKey = '';
     robotVisitedKeys = new Set([frames[0].r + ',' + frames[0].c]);
+    robotCollectedGemKeys = new Set(frames[0].collectedGems || []);
     robotCurrentPos = { r: frames[0].r, c: frames[0].c, dir: frames[0].dir };
+    mazeActiveExecLineIdx = frames[0].lineIndex != null ? frames[0].lineIndex : -1;
+    renderMazeCommandPalette();
+    renderMazeProgramList();
     renderRobotMazeGrid();
 
     let idx = 1;
     mazeAnimTimer = setInterval(function() {
       if (idx >= frames.length) {
         stopMazeAnimation();
+        renderMazeCommandPalette();
+        renderMazeProgramList();
         if (onComplete) onComplete();
         return;
       }
       const f = frames[idx];
       robotCurrentPos = { r: f.r, c: f.c, dir: f.dir };
       robotVisitedKeys.add(f.r + ',' + f.c);
+      robotCollectedGemKeys = new Set(f.collectedGems || []);
+      mazeActiveExecLineIdx = f.lineIndex != null ? f.lineIndex : -1;
       if (f.status === 'wall' || f.status === 'trap') {
         robotCrashKey = f.r + ',' + f.c;
       }
+      renderMazeProgramList();
       renderRobotMazeGrid();
       idx++;
-    }, 260);
+    }, 280);
+  }
+
+  function formatMazeFailureReason(simResult) {
+    const coordText = '(' + (simResult.finalPos.r + 1) + ', ' + (simResult.finalPos.c + 1) + ')';
+    const goalText = '(' + (activeMazeConfig.goal.r + 1) + ', ' + (activeMazeConfig.goal.c + 1) + ')';
+    const missingGems = Math.max(0, simResult.totalGems - simResult.collectedGems.length);
+
+    if (simResult.haltedReason === 'indent') {
+      return 'Python 縮排有誤！for 迴圈的下一行必須按「▶」縮排，機器人才知道要重複執行哪一行。';
+    }
+    if (simResult.haltedReason === 'wall') {
+      return '機器人在 ' + coordText + ' 撞到迷宮邊界牆壁了！請調整移動步數或轉向。';
+    }
+    if (simResult.haltedReason === 'trap') {
+      return '機器人在 ' + coordText + ' 踩到火焰陷阱 🔥 了！請重新規劃避開陷阱的路線。';
+    }
+    if (simResult.haltedReason === 'limit') {
+      return '執行步數過多，請檢查迴圈次數是否設定太大！';
+    }
+    if (simResult.reachedGoal && !simResult.allGemsCollected) {
+      return '機器人抵達終點 ' + goalText + ' 了，但還有 ' + missingGems + ' 顆寶石 💎 尚未收集！請先經過全部寶石再前往終點。';
+    }
+    if (!simResult.allGemsCollected) {
+      return '程式執行完畢，機器人停在 ' + coordText + '，還有 ' + missingGems + ' 顆寶石 💎 未收集，且尚未抵達終點 ' + goalText + '。';
+    }
+    return '已收齊全部寶石 💎，但機器人最後停在 ' + coordText + '，還沒走到標示的終點 ' + goalText + '！';
   }
 
   function previewRobotSimulation() {
     if (mazeSimAnimating) return;
-    const sel = document.getElementById('maze-fix-select');
-    const chosenOp = sel ? sel.value : activeMazeConfig.bugToken;
     const statusBox = document.getElementById('maze-sim-status');
+    const fb = document.getElementById('stage4-fb');
+
+    if (mazeProgramLines.length === 0) {
+      showInlineError(fb, '⚠️ 請先點擊「步驟 1」的 Python 指令卡，加入控制機器人的程式碼再試跑！');
+      return;
+    }
+
+    const simResult = simulateRobotProgram(activeMazeConfig, mazeProgramLines);
+    if (simResult.haltedReason === 'indent') {
+      mazeErrorLineIdx = simResult.errorLineIndex;
+      renderMazeProgramList();
+      showInlineError(fb, '⚠️ ' + formatMazeFailureReason(simResult));
+      return;
+    }
+
+    if (fb) fb.classList.add('hidden');
+    mazeErrorLineIdx = -1;
 
     let penaltyNote = '';
     if (!isTeacherPreviewMode) {
       if (mazeFreeTrialsLeft > 0) {
         mazeFreeTrialsLeft--;
       } else {
-        scores.s4 = Math.max(6, scores.s4 - 2);
-        weaknessSet.add('條件運算子判讀與迴圈導航追蹤');
-        penaltyNote = '（已超過每題 1 次免費試跑，扣 2 分，本關目前 ' + scores.s4 + ' 分）';
+        scores.s4 = Math.max(6, scores.s4 - 1);
+        weaknessSet.add('循序指令規劃與迴圈縮排控制');
+        penaltyNote = '（已超過每題 2 次免費試跑，扣 1 分，本關目前 ' + scores.s4 + ' 分）';
       }
       updateMazeTrialBtnLabel();
       saveActiveGameSession();
     }
 
-    const simResult = simulateRobotPath(activeMazeConfig, chosenOp);
-    statusBox.innerHTML = '🤖 <strong>模擬啟動中...</strong>觀察機器人依照目前程式碼移動的軌跡！' + escapeHtml(penaltyNote);
+    statusBox.innerHTML = '🤖 <strong>模擬執行中...</strong>觀察機器人一步步移動與收集 💎 寶石的過程！' + escapeHtml(penaltyNote);
 
     playRobotFrames(simResult.frames, function() {
-      const coordText = '(' + (simResult.finalPos.r + 1) + ', ' + (simResult.finalPos.c + 1) + ')';
-      if (simResult.haltedReason === 'wall') {
-        statusBox.innerHTML = '💥 <strong>試跑結果：撞到迷宮邊界牆壁！</strong>機器人停在 ' + coordText + '，請重新檢查右側條件運算子。' + escapeHtml(penaltyNote);
-      } else if (simResult.haltedReason === 'trap') {
-        statusBox.innerHTML = '🔥 <strong>試跑結果：踩到火焰陷阱！</strong>機器人走進 ' + coordText + '，請重新檢查右側條件運算子。' + escapeHtml(penaltyNote);
+      if (simResult.missionComplete) {
+        statusBox.innerHTML = '🎉 <strong>試跑大成功！</strong>機器人已收齊全部 ' + simResult.totalGems + ' 顆 💎 寶石並精準抵達 🏁 終點！快按下右側綠色按鈕提交過關吧！' + escapeHtml(penaltyNote);
       } else {
-        statusBox.innerHTML = '🧪 <strong>試跑觀察結束：</strong>機器人最後停在 <strong>' + coordText + '</strong>。若確認已符合任務目標，請點擊地圖上對應的傳送門格子再按提交！' + escapeHtml(penaltyNote);
+        statusBox.innerHTML = '🧪 <strong>試跑結果：</strong>' + escapeHtml(formatMazeFailureReason(simResult)) + escapeHtml(penaltyNote);
       }
     });
   }
@@ -2195,48 +2521,70 @@
     }
 
     const fb = document.getElementById('stage4-fb');
-    const sel = document.getElementById('maze-fix-select');
-    const chosenOp = sel ? sel.value : activeMazeConfig.bugToken;
+    const statusBox = document.getElementById('maze-sim-status');
+    const maxLines = (activeMazeConfig && activeMazeConfig.maxLines) || 10;
 
-    if (!selectedMazeTarget) {
-      showInlineError(fb, '⚠️ 請先在左側 5×5 迷宮地圖上，點擊機器人最終會停下的傳送門格子！');
+    if (mazeProgramLines.length === 0) {
+      showInlineError(fb, '⚠️ 請先點擊上方「步驟 1」的 Python 指令卡，組合控制機器人的程式碼！');
       return;
     }
 
-    const simResult = simulateRobotPath(activeMazeConfig, chosenOp);
+    if (mazeProgramLines.length > maxLines) {
+      showInlineError(fb, '⚠️ 本題程式行數上限為 ' + maxLines + ' 行（目前 ' + mazeProgramLines.length + ' 行），請善用迴圈或刪減多餘指令！');
+      return;
+    }
+
+    const simResult = simulateRobotProgram(activeMazeConfig, mazeProgramLines);
+    if (simResult.haltedReason === 'indent') {
+      mazeErrorLineIdx = simResult.errorLineIndex;
+      renderMazeProgramList();
+      scores.s4 = Math.max(6, scores.s4 - 2);
+      weaknessSet.add('Python 迴圈縮排結構控制');
+      showInlineError(fb, '❌ ' + formatMazeFailureReason(simResult) + '（本關目前 ' + scores.s4 + ' 分）');
+      return;
+    }
+
+    if (fb) fb.classList.add('hidden');
+    mazeErrorLineIdx = -1;
+    if (statusBox) {
+      statusBox.innerHTML = '🚀 <strong>正式啟動機器人！</strong>正在執行你的 Python 控制程式...';
+    }
 
     playRobotFrames(simResult.frames, function() {
-      if (chosenOp !== activeMazeConfig.correctToken || !simResult.reachedGoal) {
-        scores.s4 = Math.max(6, scores.s4 - 4);
-        weaknessSet.add('條件運算子判讀與迴圈導航追蹤');
-        if (sel) sel.classList.add('wrong-select');
-        const reason = simResult.haltedReason === 'wall'
-          ? '機器人轉錯方向撞到牆壁了！'
-          : (simResult.haltedReason === 'trap' ? '機器人走進火焰陷阱了！' : '機器人沒有走到傳送門！');
-        showInlineError(fb, '❌ ' + reason + '請重新檢查右側導航晶片的比較運算子。（本關目前 ' + scores.s4 + ' 分）');
-        triggerCooldown('btn-submit-all', getMazeSubmitBtnLabel(), 5);
+      if (!simResult.missionComplete) {
+        scores.s4 = Math.max(6, scores.s4 - 3);
+        weaknessSet.add(
+          !simResult.allGemsCollected
+            ? '路徑規劃與全數寶石收集邏輯'
+            : '循序指令規劃與迴圈導航控制'
+        );
+        if (simResult.errorLineIndex >= 0) {
+          mazeErrorLineIdx = simResult.errorLineIndex;
+          renderMazeProgramList();
+        }
+        const reasonMsg = formatMazeFailureReason(simResult);
+        if (statusBox) statusBox.innerHTML = '⚠️ <strong>本次挑戰未過關：</strong>' + escapeHtml(reasonMsg);
+        showInlineError(fb, '❌ ' + reasonMsg + '（本關目前 ' + scores.s4 + ' 分）');
+        triggerCooldown('btn-submit-all', getMazeSubmitBtnLabel(), 3);
         return;
       }
 
-      if (selectedMazeTarget.r !== activeMazeConfig.goal.r || selectedMazeTarget.c !== activeMazeConfig.goal.c) {
-        scores.s4 = Math.max(6, scores.s4 - 4);
-        weaknessSet.add('空間座標與程式終點預測');
-        showInlineError(fb, '⚠️ 導航程式改對了，但你剛才點擊的目標座標不是傳送門喔！請點擊機器人抵達的綠色傳送門格子再送出。（本關目前 ' + scores.s4 + ' 分）');
-        return;
+      if (statusBox) {
+        statusBox.innerHTML = '🏆 <strong>任務達成！</strong>已成功收集全部 ' + simResult.totalGems + ' 顆 💎 寶石並抵達終點 🏁！';
       }
 
-      // 若尚未完成全部 3 題迷宮，自動切換至下一題
+      // 若尚未完成全部 3 題，自動切換至下一題
       if (currentMazeIndex < activeMazeList.length - 1) {
         const nextNum = currentMazeIndex + 2;
         const submitBtn = document.getElementById('btn-submit-all');
         if (submitBtn) submitBtn.disabled = true;
         fb.className = 'feedback fb-ok';
-        fb.textContent = '🎉 第 ' + (currentMazeIndex + 1) + ' 題迷宮脫逃成功！即將進入第 ' + nextNum + ' / ' + activeMazeList.length + ' 題...';
+        fb.textContent = '🎉 第 ' + (currentMazeIndex + 1) + ' 題尋寶成功（收齊全部寶石並抵達終點）！即將進入第 ' + nextNum + ' / ' + activeMazeList.length + ' 題...';
         fb.classList.remove('hidden');
         setTimeout(function() {
           currentMazeIndex++;
           loadCurrentMazePuzzle();
-        }, 950);
+        }, 1050);
         return;
       }
 
