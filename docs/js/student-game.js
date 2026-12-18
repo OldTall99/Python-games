@@ -359,6 +359,28 @@
   let heroHp = 100;
   let demonHp = 100;
   let battleCombo = 0;
+  let bossEnragedTriggered = false;
+  let battleParticles = [];
+  let battleVfxRafId = null;
+
+  const BATTLE_BOSS_QUOTES = {
+    start: '「哼！你的 Python 邏輯擋得住我的 Bug 嗎？」',
+    hit: [
+      '「嘖！竟然算對了…別太得意！」',
+      '「可惡！這行程式碼居然被你看穿了！」',
+      '「唔！這點傷害還動搖不了我！」'
+    ],
+    enrage: '「警告！半血狂暴覺醒！看你還怎麼推演！」',
+    hitEnraged: [
+      '「不可能！連我的狂暴防線都快撐不住了嗎！？」',
+      '「可惡…邏輯超載的威力竟然這麼強！」'
+    ],
+    counter: [
+      '「哈哈！抓到邏輯漏洞了，吃我一記反擊！」',
+      '「變數算錯囉！趁現在發動 Bug 衝擊！」'
+    ],
+    defeat: '「唔哇…我的 Bug 領域竟然被徹底破解了…」'
+  };
 
   // 第四關（機器人尋寶導航：關係運算子選擇題）狀態
   let activeMazeList = [];
@@ -1726,31 +1748,206 @@
     renderStage3UI();
   }
 
-  function resetBattleSpriteStates() {
-    const heroImg = document.getElementById('battle-hero-sprite');
-    const demonImg = document.getElementById('battle-demon-sprite');
-    const beam = document.getElementById('battle-fx-beam');
-    if (heroImg) {
-      heroImg.classList.remove('sprite-attack-right', 'sprite-hit', 'sprite-victory');
+  function clearBattleVfxCanvas() {
+    if (battleVfxRafId) {
+      cancelAnimationFrame(battleVfxRafId);
+      battleVfxRafId = null;
     }
-    if (demonImg) {
-      demonImg.classList.remove('sprite-attack-left', 'sprite-hit', 'sprite-defeated');
-    }
-    if (beam) {
-      beam.classList.remove('beam-crit', 'beam-hurt');
+    battleParticles = [];
+    const canvas = document.getElementById('battle-vfx-canvas');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   }
 
-  function triggerBattlePopup(type, text) {
+  function setBossDialogue(text, mood) {
+    const bubble = document.getElementById('battle-boss-quote');
+    if (!bubble) return;
+    bubble.textContent = text;
+    bubble.classList.remove('quote-enraged', 'quote-defeated', 'quote-pop');
+    if (mood === 'enraged') bubble.classList.add('quote-enraged');
+    else if (mood === 'defeated') bubble.classList.add('quote-defeated');
+    void bubble.offsetWidth;
+    bubble.classList.add('quote-pop');
+  }
+
+  function updateBattlePhaseAndOverdriveUI() {
+    const arena = document.getElementById('battle-arena-box');
+    const heroImg = document.getElementById('battle-hero-sprite');
+    const demonImg = document.getElementById('battle-demon-sprite');
+    const phaseBadge = document.getElementById('battle-boss-phase-badge');
+    const overdriveTag = document.getElementById('battle-hero-overdrive-tag');
+    const comboPill = document.getElementById('battle-combo-pill');
+
+    const isBossEnraged = demonHp > 0 && demonHp <= 50;
+    const isOverdrive = battleCombo >= 3;
+
+    if (arena) arena.classList.toggle('boss-enraged', isBossEnraged);
+    if (demonImg) demonImg.classList.toggle('demon-enraged', isBossEnraged);
+    if (phaseBadge) phaseBadge.classList.toggle('hidden', !isBossEnraged);
+
+    if (heroImg) heroImg.classList.toggle('hero-overdrive', isOverdrive);
+    if (overdriveTag) overdriveTag.classList.toggle('hidden', !isOverdrive);
+    if (comboPill) {
+      comboPill.classList.toggle('combo-overdrive', isOverdrive);
+      comboPill.textContent = isOverdrive
+        ? '⚡ 邏輯超載 Combo ×' + battleCombo
+        : '🔥 連擊 Combo ×' + battleCombo;
+    }
+  }
+
+  function spawnBattleSparks(kind, isOverdrive) {
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const arena = document.getElementById('battle-arena-box');
+    const canvas = document.getElementById('battle-vfx-canvas');
+    if (!arena || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const arenaRect = arena.getBoundingClientRect();
+    if (arenaRect.width < 10 || arenaRect.height < 10) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(arenaRect.width * dpr);
+    const targetH = Math.round(arenaRect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    let originX = arenaRect.width * 0.5;
+    let originY = arenaRect.height * 0.62;
+    const targetEl = document.getElementById(kind === 'hurt' ? 'battle-hero-sprite' : 'battle-demon-sprite');
+    if (targetEl && kind !== 'victory') {
+      const tRect = targetEl.getBoundingClientRect();
+      if (tRect.width > 0) {
+        originX = (tRect.left - arenaRect.left) + tRect.width * 0.5;
+        originY = (tRect.top - arenaRect.top) + tRect.height * 0.45;
+      }
+    }
+
+    const palettes = {
+      crit: isOverdrive ? ['#fde047', '#f59e0b', '#38bdf8', '#ffffff'] : ['#38bdf8', '#fde047', '#bae6fd', '#ffffff'],
+      hurt: ['#ef4444', '#a855f7', '#fca5a5', '#f43f5e'],
+      victory: ['#fde047', '#38bdf8', '#4ade80', '#ffffff', '#f59e0b']
+    };
+    const colors = palettes[kind] || palettes.crit;
+    const count = kind === 'victory' ? 28 : (kind === 'crit' ? (isOverdrive ? 26 : 18) : 16);
+
+    for (let i = 0; i < count; i++) {
+      if (battleParticles.length >= 48) battleParticles.shift();
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const speed = (isOverdrive || kind === 'victory' ? 3.2 : 2.2) + Math.random() * 4.4;
+      const startX = kind === 'victory'
+        ? arenaRect.width * (0.2 + Math.random() * 0.6)
+        : originX + (Math.random() - 0.5) * 26;
+      const startY = kind === 'victory'
+        ? arenaRect.height * (0.35 + Math.random() * 0.35)
+        : originY + (Math.random() - 0.5) * 26;
+      battleParticles.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (kind === 'victory' ? 2.2 : 1.0),
+        size: 2.4 + Math.random() * (isOverdrive ? 3.6 : 2.6),
+        color: colors[Math.floor(Math.random() * colors.length)],
+        alpha: 1,
+        decay: 0.022 + Math.random() * 0.02
+      });
+    }
+
+    if (battleVfxRafId) return;
+
+    function tickSparks() {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, arenaRect.width, arenaRect.height);
+
+      for (let i = battleParticles.length - 1; i >= 0; i--) {
+        const p = battleParticles[i];
+        const prevX = p.x;
+        const prevY = p.y;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.14;
+        p.vx *= 0.96;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          battleParticles.splice(i, 1);
+          continue;
+        }
+
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.strokeStyle = p.color;
+        ctx.fillStyle = p.color;
+        ctx.lineWidth = Math.max(1.5, p.size * 0.7);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+      if (battleParticles.length > 0) {
+        battleVfxRafId = requestAnimationFrame(tickSparks);
+      } else {
+        battleVfxRafId = null;
+      }
+    }
+
+    battleVfxRafId = requestAnimationFrame(tickSparks);
+  }
+
+  function resetBattleSpriteStates() {
+    bossEnragedTriggered = false;
+    clearBattleVfxCanvas();
+    const arena = document.getElementById('battle-arena-box');
+    const heroImg = document.getElementById('battle-hero-sprite');
+    const demonImg = document.getElementById('battle-demon-sprite');
+    const beam = document.getElementById('battle-fx-beam');
+    const phaseBadge = document.getElementById('battle-boss-phase-badge');
+    const overdriveTag = document.getElementById('battle-hero-overdrive-tag');
+    const comboPill = document.getElementById('battle-combo-pill');
+
+    if (arena) arena.classList.remove('boss-enraged', 'arena-impact-shake');
+    if (heroImg) {
+      heroImg.classList.remove('sprite-attack-right', 'sprite-hit', 'sprite-victory', 'hero-overdrive');
+    }
+    if (demonImg) {
+      demonImg.classList.remove('sprite-attack-left', 'sprite-hit', 'sprite-defeated', 'demon-enraged');
+    }
+    if (beam) {
+      beam.classList.remove('beam-crit', 'beam-hurt', 'beam-overdrive');
+    }
+    if (phaseBadge) phaseBadge.classList.add('hidden');
+    if (overdriveTag) overdriveTag.classList.add('hidden');
+    if (comboPill) comboPill.classList.remove('combo-overdrive');
+    setBossDialogue(BATTLE_BOSS_QUOTES.start, 'normal');
+  }
+
+  function triggerBattlePopup(type, text, isOverdrive) {
     const arena = document.getElementById('battle-arena-box');
     if (!arena) return;
     const pop = document.createElement('div');
-    pop.className = 'floating-dmg ' + (type === 'crit' ? 'crit' : 'hurt');
+    pop.className = 'floating-dmg ' + (type === 'crit' ? (isOverdrive ? 'overdrive' : 'crit') : 'hurt');
     pop.textContent = text;
     arena.appendChild(pop);
     setTimeout(function() {
       if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
     }, 1150);
+
+    arena.classList.remove('arena-impact-shake');
+    void arena.offsetWidth;
+    arena.classList.add('arena-impact-shake');
 
     const targetBox = document.getElementById(type === 'crit' ? 'demon-combatant-box' : 'hero-combatant-box');
     if (targetBox) {
@@ -1764,10 +1961,12 @@
     const beam = document.getElementById('battle-fx-beam');
 
     if (beam) {
-      beam.classList.remove('beam-crit', 'beam-hurt');
+      beam.classList.remove('beam-crit', 'beam-hurt', 'beam-overdrive');
       void beam.offsetWidth;
-      beam.classList.add(type === 'crit' ? 'beam-crit' : 'beam-hurt');
+      beam.classList.add(type === 'crit' ? (isOverdrive ? 'beam-overdrive' : 'beam-crit') : 'beam-hurt');
     }
+
+    spawnBattleSparks(type === 'crit' ? 'crit' : 'hurt', Boolean(isOverdrive));
 
     if (type === 'crit') {
       if (heroImg) {
@@ -1783,9 +1982,14 @@
       setTimeout(function() {
         if (heroImg) heroImg.classList.remove('sprite-attack-right');
         if (demonImg) demonImg.classList.remove('sprite-hit');
+        if (arena) arena.classList.remove('arena-impact-shake');
         if (demonHp <= 0) {
-          if (demonImg) demonImg.classList.add('sprite-defeated');
+          if (demonImg) {
+            demonImg.classList.remove('demon-enraged');
+            demonImg.classList.add('sprite-defeated');
+          }
           if (heroImg) heroImg.classList.add('sprite-victory');
+          spawnBattleSparks('victory', true);
         }
       }, 560);
     } else {
@@ -1802,6 +2006,7 @@
       setTimeout(function() {
         if (demonImg) demonImg.classList.remove('sprite-attack-left');
         if (heroImg) heroImg.classList.remove('sprite-hit');
+        if (arena) arena.classList.remove('arena-impact-shake');
       }, 560);
     }
   }
@@ -1828,6 +2033,7 @@
     if (comboPill) {
       comboPill.textContent = '🔥 連擊 Combo ×' + battleCombo;
     }
+    updateBattlePhaseAndOverdriveUI();
 
     const varsContainer = document.getElementById('trace-condition-vars');
     const rawDesc = String(activeTraceScenario.inputDesc || '').trim();
@@ -1894,23 +2100,44 @@
 
     if (chosenVal === currentStep.answer) {
       battleCombo++;
+      const isOverdrive = battleCombo >= 3;
       const dmg = (currentTraceStepIdx === steps.length - 1)
         ? demonHp
         : Math.min(demonHp, Math.round(100 / steps.length));
       demonHp = Math.max(0, demonHp - dmg);
       currentTraceStepIdx++;
 
+      const enteredPhase2 = !bossEnragedTriggered && demonHp > 0 && demonHp <= 50;
+      if (enteredPhase2) bossEnragedTriggered = true;
+
       renderStage3UI();
-      triggerBattlePopup('crit', '-' + dmg + ' HP 💥 邏輯暴擊！');
+      const popLabel = isOverdrive
+        ? '⚡ 邏輯超載！-' + dmg + ' HP 💥'
+        : '-' + dmg + ' HP 💥 邏輯暴擊！';
+      triggerBattlePopup('crit', popLabel, isOverdrive);
+
+      if (demonHp <= 0) {
+        setBossDialogue(BATTLE_BOSS_QUOTES.defeat, 'defeated');
+      } else if (enteredPhase2) {
+        setBossDialogue(BATTLE_BOSS_QUOTES.enrage, 'enraged');
+      } else if (demonHp <= 50) {
+        const enragedPool = BATTLE_BOSS_QUOTES.hitEnraged;
+        setBossDialogue(enragedPool[currentTraceStepIdx % enragedPool.length], 'enraged');
+      } else {
+        const hitPool = BATTLE_BOSS_QUOTES.hit;
+        setBossDialogue(hitPool[currentTraceStepIdx % hitPool.length], 'normal');
+      }
 
       if (currentTraceStepIdx >= steps.length) {
         stageDurations.s3 = Math.max(1, Math.round((Date.now() - stageStartTime) / 1000));
         document.getElementById('trace-active-prompt-box').innerHTML =
-          '<div style="color:#86efac; font-weight:800; font-size:1.12rem;">🏆 終極詠唱命中！Bug 混沌魔王已被徹底擊敗，即將進入最後一關機器人迷宮...</div>';
-        setTimeout(function() { goToStage(4); }, 1050);
+          '<div style="color:#86efac; font-weight:800; font-size:1.12rem;">🏆 終極詠唱命中！Bug 混沌魔王已被徹底擊敗，即將進入最後一關機器人尋寶...</div>';
+        setTimeout(function() { goToStage(4); }, 1200);
       } else {
         fb.className = 'feedback fb-ok';
-        fb.textContent = '⚔️ 詠唱精準命中！對 Bug 魔王造成 ' + dmg + ' 點邏輯傷害（連擊 ×' + battleCombo + '）！';
+        const phaseNote = enteredPhase2 ? ' 🔥 魔王血量過半，進入第二階段狂暴！' : '';
+        const overdriveNote = isOverdrive ? ' ⚡ 觸發 3 連擊超載！' : '';
+        fb.textContent = '⚔️ 詠唱精準命中！對 Bug 魔王造成 ' + dmg + ' 點邏輯傷害（連擊 ×' + battleCombo + '）！' + overdriveNote + phaseNote;
         fb.classList.remove('hidden');
       }
     } else {
@@ -1920,7 +2147,12 @@
       weaknessSet.add('迴圈與分支的變數狀態追蹤（Dry-Run 推演）');
 
       renderStage3UI();
-      triggerBattlePopup('hurt', '-20 HP ⚠️ 魔王反擊！');
+      triggerBattlePopup('hurt', '-20 HP ⚠️ 魔王反擊！', false);
+      const counterPool = BATTLE_BOSS_QUOTES.counter;
+      setBossDialogue(
+        counterPool[Math.floor(Math.random() * counterPool.length)],
+        (demonHp > 0 && demonHp <= 50) ? 'enraged' : 'normal'
+      );
 
       const baseErrMsg = '💥 詠唱失誤遭到魔王反擊！小提示：' + currentStep.hint + '（本關目前 ' + scores.s3 + ' 分）';
       let leftSec = 5;
