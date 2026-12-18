@@ -255,6 +255,106 @@
     return list;
   }
 
+  function checkTeacherMazeCoordOverlap() {
+    const startREl = document.getElementById('t-maze-start-r');
+    const startCEl = document.getElementById('t-maze-start-c');
+    const goalREl = document.getElementById('t-maze-goal-r');
+    const goalCEl = document.getElementById('t-maze-goal-c');
+    const warnEl = document.getElementById('t-maze-coord-warn');
+    if (!startREl || !startCEl || !goalREl || !goalCEl || !warnEl) return false;
+    const isOverlap = Number(startREl.value) === Number(goalREl.value) && Number(startCEl.value) === Number(goalCEl.value);
+    if (isOverlap) warnEl.classList.remove('hidden');
+    else warnEl.classList.add('hidden');
+    return isOverlap;
+  }
+
+  function onTeacherMazeCoordInput() {
+    markTeacherManualEdit();
+    checkTeacherMazeCoordOverlap();
+  }
+
+  function renderTeacherMazeChoicesEditor(mz) {
+    const box = document.getElementById('t-maze-choices-editor');
+    if (!box || !mz) return;
+    const choices = Array.isArray(mz.choices) && mz.choices.length > 0
+      ? mz.choices
+      : [{ lineIndex: 3, placeholder: '___', correctOp: '>', options: ['>', '<', '==', '<='], prompt: '' }];
+    mz.choices = choices;
+
+    box.innerHTML = choices.map(function(ch, cIdx) {
+      const opOptionsHtml = VALID_RELATIONAL_OPS.map(function(op) {
+        return '<option value="' + escapeHtml(op) + '"' + (ch.correctOp === op ? ' selected' : '') + '>' + escapeHtml(op) + '</option>';
+      }).join('');
+      const delBtn = choices.length > 1
+        ? '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:0.76rem;" onclick="removeTeacherMazeChoice(' + cIdx + ')">刪除</button>'
+        : '';
+      return '<div style="background:rgba(15,23,42,0.85); border:1px solid #334155; border-radius:9px; padding:8px 10px; margin-bottom:6px;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">' +
+          '<span style="font-size:0.82rem; font-weight:800; color:#fde68a;">選擇題 ' + getChoiceCircleNum(cIdx) + '</span>' +
+          delBtn +
+        '</div>' +
+        '<div class="t-grid-maze-meta">' +
+          '<div>' +
+            '<span class="t-sub-label">對應行號</span>' +
+            '<input type="number" min="1" value="' + ((Number(ch.lineIndex) || 0) + 1) + '" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'lineIndex\', this.value)">' +
+          '</div>' +
+          '<div>' +
+            '<span class="t-sub-label">正確運算子</span>' +
+            '<select onchange="updateTeacherMazeChoiceField(' + cIdx + ', \'correctOp\', this.value)">' + opOptionsHtml + '</select>' +
+          '</div>' +
+          '<div>' +
+            '<span class="t-sub-label">選項(關係運算子)</span>' +
+            '<input type="text" style="font-family:Consolas,monospace;" value="' + escapeHtml((ch.options || ['>', '<', '==', '<=']).join(', ')) + '" placeholder=">, <, ==, <=" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'options\', this.value)">' +
+          '</div>' +
+        '</div>' +
+        '<input type="text" style="margin-top:6px; font-size:0.86rem;" value="' + escapeHtml(ch.prompt || '') + '" placeholder="選擇題題幹說明（選填）" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'prompt\', this.value)">' +
+      '</div>';
+    }).join('');
+  }
+
+  function updateTeacherMazeChoiceField(cIdx, field, rawVal) {
+    const mz = draftRobotMazes[currentTeacherMazeEditIdx];
+    if (!mz || !Array.isArray(mz.choices) || !mz.choices[cIdx]) return;
+    const ch = mz.choices[cIdx];
+    if (field === 'lineIndex') {
+      ch.lineIndex = Math.max(0, Number(rawVal || 1) - 1);
+    } else if (field === 'correctOp') {
+      ch.correctOp = sanitizeRelationalOp(rawVal, '>');
+      ch.options = buildRelationalOptionsList(ch.options, ch.correctOp);
+    } else if (field === 'options') {
+      const parsed = parseCommaTokens(rawVal).filter(function(o) { return VALID_RELATIONAL_OPS.includes(o); });
+      ch.options = buildRelationalOptionsList(parsed, ch.correctOp);
+    } else if (field === 'prompt') {
+      ch.prompt = String(rawVal || '');
+    }
+    markTeacherManualEdit();
+  }
+
+  function addTeacherMazeChoice() {
+    syncCurrentTeacherMazeDraft();
+    const mz = draftRobotMazes[currentTeacherMazeEditIdx];
+    if (!mz) return;
+    if (!Array.isArray(mz.choices)) mz.choices = [];
+    mz.choices.push({
+      lineIndex: Math.min((mz.codeLines || []).length - 1, 3),
+      placeholder: '___',
+      correctOp: '>',
+      options: ['>', '<', '==', '<='],
+      prompt: ''
+    });
+    markTeacherManualEdit();
+    renderTeacherMazeChoicesEditor(mz);
+  }
+
+  function removeTeacherMazeChoice(cIdx) {
+    syncCurrentTeacherMazeDraft();
+    const mz = draftRobotMazes[currentTeacherMazeEditIdx];
+    if (!mz || !Array.isArray(mz.choices) || mz.choices.length <= 1) return;
+    mz.choices.splice(cIdx, 1);
+    markTeacherManualEdit();
+    renderTeacherMazeChoicesEditor(mz);
+  }
+
   function syncCurrentTeacherMazeDraft() {
     if (!Array.isArray(draftRobotMazes) || draftRobotMazes.length < 3) {
       draftRobotMazes = JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes));
@@ -271,11 +371,9 @@
     const goalCEl = document.getElementById('t-maze-goal-c');
     const gemsEl = document.getElementById('t-maze-gems');
     const trapsEl = document.getElementById('t-maze-traps');
-    const maxLinesEl = document.getElementById('t-maze-max-lines');
-    const blocksEl = document.getElementById('t-maze-blocks');
     const bugCode = document.getElementById('t-bug-code').value;
 
-    target.mode = 'command_builder';
+    target.mode = 'relational_mcq';
     target.gridSize = 5;
     if (titleEl && titleEl.value.trim()) target.title = titleEl.value.trim();
     if (bugDesc) target.description = bugDesc;
@@ -296,20 +394,22 @@
     if (trapsEl) {
       target.traps = parseCoordListText(trapsEl.value, target.gridSize);
     }
-    if (maxLinesEl) {
-      target.maxLines = Math.max(3, Math.min(20, Number(maxLinesEl.value) || 8));
-    }
-    if (blocksEl) {
-      const parsedBlocks = Array.from(new Set(
-        blocksEl.value.split('\n').map(function(s) { return s.trim(); }).filter(Boolean)
-      ));
-      if (parsedBlocks.length > 0) target.availableBlocks = parsedBlocks;
-    }
+    ensureDistinctStartAndGoal(target);
 
     if (bugCode.trim()) {
-      const lines = bugCode.split('\n').filter(function(l) { return l.trim().length > 0; });
-      target.sampleSolution = lines;
-      target.codeLines = lines;
+      target.codeLines = bugCode.split('\n').filter(function(l) { return l.trim().length > 0; });
+    }
+    if (Array.isArray(target.choices)) {
+      target.choices = target.choices.map(function(ch) {
+        const correctOp = sanitizeRelationalOp(ch.correctOp, '>');
+        return {
+          lineIndex: Math.max(0, Math.min((target.codeLines || []).length - 1, Number(ch.lineIndex) || 0)),
+          placeholder: '___',
+          correctOp: correctOp,
+          options: buildRelationalOptionsList(ch.options, correctOp),
+          prompt: String(ch.prompt || '').trim()
+        };
+      });
     }
     draftRobotMaze = draftRobotMazes[0];
   }
@@ -332,8 +432,6 @@
       const goalCEl = document.getElementById('t-maze-goal-c');
       const gemsEl = document.getElementById('t-maze-gems');
       const trapsEl = document.getElementById('t-maze-traps');
-      const maxLinesEl = document.getElementById('t-maze-max-lines');
-      const blocksEl = document.getElementById('t-maze-blocks');
 
       if (titleEl) titleEl.value = mz.title || ('第 ' + (currentTeacherMazeEditIdx + 1) + ' 題尋寶');
       document.getElementById('t-bug-desc').value = mz.description || '';
@@ -344,9 +442,9 @@
       if (goalCEl) goalCEl.value = ((mz.goal && mz.goal.c) || 0) + 1;
       if (gemsEl) gemsEl.value = formatCoordListText(mz.gems);
       if (trapsEl) trapsEl.value = formatCoordListText(mz.traps);
-      if (maxLinesEl) maxLinesEl.value = mz.maxLines || 8;
-      if (blocksEl) blocksEl.value = (mz.availableBlocks || []).join('\n');
-      document.getElementById('t-bug-code').value = (mz.sampleSolution || mz.codeLines || []).join('\n');
+      document.getElementById('t-bug-code').value = (mz.codeLines || []).join('\n');
+      renderTeacherMazeChoicesEditor(mz);
+      checkTeacherMazeCoordOverlap();
     }
   }
 
@@ -1654,7 +1752,7 @@
     if (scope === 'all' || scope === 's4') {
       properties.robotMazes = {
         type: 'ARRAY',
-        description: '第四關機器人尋寶導航（共 3 題 5x5 地圖），座標 r、c 皆為 0～4 整數，dir 為 U/R/D/L。學生點選 availableBlocks 中的 Python 指令（如「前進 1 格()」「前進 2 格()」「右轉 90 度()」「左轉 90 度()」「for i in range(N):」）組出控制程式，避開 traps、收齊所有 gems 並抵達 goal；sampleSolution 必須是一組可完整通關的 4 格縮排參考解答。',
+        description: '第四關機器人尋寶導航（共 3 題 5x5 地圖），座標 r、c 皆為 0～4 整數，start 與 goal 絕對不可在同一格！codeLines 使用「前進 N 格()」「右轉 90 度()」「左轉 90 度()」、變數賦值、for 與 if/else，條件挖空處寫 ___；choices 每題的 options 必須全部為關係運算子（僅限 >、<、>=、<=、==、!=），且僅唯一正確答案能使機器人避開 traps、收齊 gems 並停在 goal。',
         items: {
           type: 'OBJECT',
           properties: {
@@ -1694,12 +1792,24 @@
                 required: ['r', 'c']
               }
             },
-            availableBlocks: { type: 'ARRAY', items: { type: 'STRING' } },
-            maxLines: { type: 'INTEGER' },
-            sampleSolution: { type: 'ARRAY', items: { type: 'STRING' } },
+            codeLines: { type: 'ARRAY', items: { type: 'STRING' } },
+            choices: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  lineIndex: { type: 'INTEGER' },
+                  placeholder: { type: 'STRING' },
+                  correctOp: { type: 'STRING' },
+                  options: { type: 'ARRAY', items: { type: 'STRING' } },
+                  prompt: { type: 'STRING' }
+                },
+                required: ['lineIndex', 'placeholder', 'correctOp', 'options', 'prompt']
+              }
+            },
             explanation: { type: 'STRING' }
           },
-          required: ['title', 'description', 'gridSize', 'start', 'goal', 'traps', 'gems', 'availableBlocks', 'maxLines', 'sampleSolution', 'explanation']
+          required: ['title', 'description', 'gridSize', 'start', 'goal', 'traps', 'gems', 'codeLines', 'choices', 'explanation']
         }
       };
       required.push('robotMazes');
@@ -1808,7 +1918,7 @@
       '1. 全程使用台灣繁體中文，語氣友善且符合國三學生程度。',
       '2. 第一關 blanks：lineIndex 為 0-based 行號，target 必須完全逐字出現於該行程式碼中，options 必須包含 target 且共 4 個不重複選項。',
       '3. 第三關 traceScenarios：提供 2 組測資（測資 A 與平行測資 B），每組預設 5 回合（除非教師明確要求其他回合數）。所有數學運算、條件布林值與字串輸出必須 100% 精準無誤，且每回合 answer 必須完全存在於 options 中。',
-      '4. 第四關 robotMazes：提供 3 題 5x5 機器人尋寶導航（gridSize=5，r 與 c 皆介於 0～4）。學生點選 availableBlocks 中的指令（如 前進 1 格()、前進 2 格()、前進 3 格()、右轉 90 度()、左轉 90 度()、for i in range(N):）控制機器人移動；sampleSolution 必須只由 availableBlocks 中的指令組成（迴圈體前加 4 格空白縮排），且執行後能避開邊界與 traps、經過並收集所有 gems、最後停在 goal，行數不超過 maxLines。',
+      '4. 第四關 robotMazes：提供 3 題 5x5 機器人尋寶導航（gridSize=5，r 與 c 皆介於 0～4），start 與 goal 絕對不可在同一格！codeLines 僅可使用變數賦值、for i in range(N):、if/elif/else:、前進 N 格()、右轉 90 度()、左轉 90 度()，條件判斷挖空處寫 ___；choices 每題 options 必須全部由關係運算子（>、<、>=、<=、==、!=）組成且僅有 correctOp 能讓條件成立，代入 correctOp 後機器人能避開邊界與 traps、收集所有 gems 並停在 goal。',
       '5. 若教師只要求微調局部細節，其餘未提及的部分請盡量維持原本的優良結構與準確性。'
     ].join('\n');
 
@@ -1916,15 +2026,12 @@
         renderTeacherTraceSummary();
       }
 
-      // 套用第四關機器人尋寶導航調整，並透過內建模擬器自動驗證可收齊寶石並抵達終點
+      // 套用第四關機器人尋寶導航調整，並透過內建模擬器驗證起終點不重疊、可收齊寶石並抵達終點
       if ((scope === 'all' || scope === 's4') && Array.isArray(aiData.robotMazes) && aiData.robotMazes.length > 0) {
         draftRobotMazes = aiData.robotMazes.slice(0, 3).map(function(mz, idx) {
           const fallbackMz = DEFAULT_CONFIG.robotMazes[idx % 3];
-          const sampleSol = (Array.isArray(mz.sampleSolution) && mz.sampleSolution.length > 0)
-            ? mz.sampleSolution
-            : fallbackMz.sampleSolution.slice();
           const cleanMz = normalizeRobotMazeConfig({
-            mode: 'command_builder',
+            mode: 'relational_mcq',
             title: String(mz.title || ('第 ' + (idx + 1) + ' 題尋寶')).trim(),
             description: String(mz.description || '').trim(),
             gridSize: 5,
@@ -1943,26 +2050,16 @@
             gems: (Array.isArray(mz.gems) ? mz.gems : []).map(function(g) {
               return { r: Math.max(0, Math.min(4, Number(g.r) || 0)), c: Math.max(0, Math.min(4, Number(g.c) || 0)) };
             }),
-            availableBlocks: Array.isArray(mz.availableBlocks) && mz.availableBlocks.length > 0
-              ? mz.availableBlocks
-              : fallbackMz.availableBlocks.slice(),
-            maxLines: Math.max(sampleSol.length, Math.min(20, Number(mz.maxLines) || 8)),
-            sampleSolution: sampleSol,
-            codeLines: sampleSol,
+            codeLines: Array.isArray(mz.codeLines) && mz.codeLines.length > 0 ? mz.codeLines : fallbackMz.codeLines.slice(),
+            choices: Array.isArray(mz.choices) && mz.choices.length > 0 ? mz.choices : fallbackMz.choices,
             explanation: String(mz.explanation || '').trim()
           }, idx);
 
-          // 確保參考解答用到的指令都在 availableBlocks 中，且驗證參考解答可安全跑完並對齊終點
-          sampleSol.forEach(function(line) {
-            const trimmed = String(line || '').trim();
-            if (trimmed && !cleanMz.availableBlocks.includes(trimmed)) {
-              cleanMz.availableBlocks.push(trimmed);
-            }
-          });
-          const simCheck = simulateRobotProgram(cleanMz, cleanMz.sampleSolution);
-          if (!simCheck.haltedReason && simCheck.finalPos) {
+          const correctOps = cleanMz.choices.map(function(ch) { return ch.correctOp; });
+          const simCheck = simulateRobotChoices(cleanMz, correctOps);
+          if (!simCheck.haltedReason && simCheck.finalPos &&
+              (simCheck.finalPos.r !== cleanMz.start.r || simCheck.finalPos.c !== cleanMz.start.c)) {
             cleanMz.goal = { r: simCheck.finalPos.r, c: simCheck.finalPos.c };
-            // 確保所有寶石都在可達路徑上（若 AI 誤把寶石放離路徑，僅保留路徑經過的寶石或從路徑補 1~2 顆）
             const visitedSet = new Set(simCheck.frames.map(function(f) { return f.r + ',' + f.c; }));
             const startKey = cleanMz.start.r + ',' + cleanMz.start.c;
             const goalKey = cleanMz.goal.r + ',' + cleanMz.goal.c;
@@ -1986,7 +2083,10 @@
                 cleanMz.gems = [midCells[0]];
               }
             }
+          } else {
+            return JSON.parse(JSON.stringify(fallbackMz));
           }
+          ensureDistinctStartAndGoal(cleanMz);
           return cleanMz;
         });
         while (draftRobotMazes.length < 3) {

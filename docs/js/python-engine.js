@@ -468,10 +468,37 @@
     };
   }
 
-  function simulateRobotPath(mazeCfg, chosenOperator) {
+  const VALID_RELATIONAL_OPS = ['>', '<', '>=', '<=', '==', '!='];
+
+  function applyMazeChoiceOpsToLines(mazeCfg, selectedOps) {
+    const rawLines = ((mazeCfg && mazeCfg.codeLines) || []).slice();
+    const choices = Array.isArray(mazeCfg && mazeCfg.choices) ? mazeCfg.choices : [];
+    const opsArr = Array.isArray(selectedOps) ? selectedOps : [selectedOps];
+
+    if (choices.length > 0) {
+      choices.forEach(function(ch, cIdx) {
+        const lineIdx = Number(ch && ch.lineIndex);
+        if (!Number.isInteger(lineIdx) || lineIdx < 0 || lineIdx >= rawLines.length) return;
+        const chosen = opsArr[cIdx] != null ? String(opsArr[cIdx]).trim() : '';
+        if (!chosen) return;
+        const line = String(rawLines[lineIdx] || '');
+        const ph = String((ch && ch.placeholder) || '___');
+        if (line.includes(ph)) {
+          rawLines[lineIdx] = line.replace(ph, chosen);
+          return;
+        }
+        const mOp = line.match(/(<=|>=|==|!=|<|>)/);
+        if (mOp) {
+          rawLines[lineIdx] = line.replace(mOp[0], chosen);
+        }
+      });
+      return rawLines;
+    }
+
     const fixIdx = Number((mazeCfg && mazeCfg.fixLineIndex) || 0);
     const bugTok = String((mazeCfg && mazeCfg.bugToken) || '<');
-    const rawLines = ((mazeCfg && mazeCfg.codeLines) || []).map(function(line, idx) {
+    const chosenOperator = opsArr[0];
+    return rawLines.map(function(line, idx) {
       if (chosenOperator != null && idx === fixIdx) {
         const span = findPythonTokenSpan(line, bugTok, 0);
         if (span) {
@@ -483,7 +510,15 @@
       }
       return line;
     });
+  }
+
+  function simulateRobotChoices(mazeCfg, selectedOps) {
+    const rawLines = applyMazeChoiceOpsToLines(mazeCfg, selectedOps);
     return simulateRobotProgram(mazeCfg, rawLines);
+  }
+
+  function simulateRobotPath(mazeCfg, chosenOperator) {
+    return simulateRobotChoices(mazeCfg, [chosenOperator]);
   }
 
 
