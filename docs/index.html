@@ -179,30 +179,60 @@
 
       <h3 style="margin:0 0 12px; font-size:1.3rem;">⚔️ 第三關：邏輯詠唱戰 — Python 魔王討伐（共 5 回合｜30 分）</h3>
 
-      <!-- RPG 雙人血條對決舞台 -->
+      <!-- RPG 雙人血條與立繪對決舞台 -->
       <div class="battle-arena" id="battle-arena-box">
-        <div class="combatant-box hero-box" id="hero-combatant-box">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
-            <span style="color:#7dd3fc;">🛡️ <span id="battle-hero-name">邏輯勇者</span></span>
-            <span id="hero-hp-text" style="color:#86efac; font-family:Consolas,monospace;">HP 100 / 100</span>
+        <div class="battle-hud-row">
+          <div class="combatant-box hero-box" id="hero-combatant-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
+              <span style="color:#7dd3fc;">🛡️ <span id="battle-hero-name">邏輯勇者</span></span>
+              <span id="hero-hp-text" style="color:#86efac; font-family:Consolas,monospace;">HP 100 / 100</span>
+            </div>
+            <div class="hp-bar-wrap">
+              <div class="hp-bar-fill hp-hero" id="hero-hp-bar" style="width:100%;"></div>
+            </div>
           </div>
-          <div class="hp-bar-wrap">
-            <div class="hp-bar-fill hp-hero" id="hero-hp-bar" style="width:100%;"></div>
+
+          <div class="battle-vs-center">
+            <div class="vs-badge" id="battle-round-badge">第 1 / 5 回合</div>
+            <div><span class="combo-pill" id="battle-combo-pill">🔥 連擊 Combo ×0</span></div>
+          </div>
+
+          <div class="combatant-box demon-box" id="demon-combatant-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
+              <span style="color:#fda4af;">👾 Bug 混沌魔王</span>
+              <span id="demon-hp-text" style="color:#fca5a5; font-family:Consolas,monospace;">HP 100 / 100</span>
+            </div>
+            <div class="hp-bar-wrap">
+              <div class="hp-bar-fill hp-demon" id="demon-hp-bar" style="width:100%;"></div>
+            </div>
           </div>
         </div>
 
-        <div class="battle-vs-center">
-          <div class="vs-badge" id="battle-round-badge">第 1 / 5 回合</div>
-          <div><span class="combo-pill" id="battle-combo-pill">🔥 連擊 Combo ×0</span></div>
-        </div>
-
-        <div class="combatant-box demon-box" id="demon-combatant-box">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
-            <span style="color:#fda4af;">👾 Bug 混沌魔王</span>
-            <span id="demon-hp-text" style="color:#fca5a5; font-family:Consolas,monospace;">HP 100 / 100</span>
+        <div class="battle-stage-floor">
+          <div class="fighter-slot hero-slot">
+            <img
+              id="battle-hero-sprite"
+              class="fighter-sprite hero-sprite"
+              src="./assets/stage3/hero.png"
+              alt="邏輯勇者"
+              onerror="this.style.display='none'"
+            >
+            <div class="fighter-ground-shadow hero-shadow"></div>
           </div>
-          <div class="hp-bar-wrap">
-            <div class="hp-bar-fill hp-demon" id="demon-hp-bar" style="width:100%;"></div>
+
+          <div class="battle-fx-lane" aria-hidden="true">
+            <div id="battle-fx-beam" class="battle-fx-beam"></div>
+          </div>
+
+          <div class="fighter-slot demon-slot">
+            <img
+              id="battle-demon-sprite"
+              class="fighter-sprite demon-sprite"
+              src="./assets/stage3/demon.png"
+              alt="Bug 混沌魔王"
+              onerror="this.style.display='none'"
+            >
+            <div class="fighter-ground-shadow demon-shadow"></div>
           </div>
         </div>
       </div>

@@ -1697,6 +1697,7 @@
     heroHp = 100;
     demonHp = 100;
     battleCombo = 0;
+    resetBattleSpriteStates();
 
     const heroNameEl = document.getElementById('battle-hero-name');
     if (heroNameEl) {
@@ -1721,7 +1722,23 @@
     heroHp = 100;
     demonHp = 100;
     battleCombo = 0;
+    resetBattleSpriteStates();
     renderStage3UI();
+  }
+
+  function resetBattleSpriteStates() {
+    const heroImg = document.getElementById('battle-hero-sprite');
+    const demonImg = document.getElementById('battle-demon-sprite');
+    const beam = document.getElementById('battle-fx-beam');
+    if (heroImg) {
+      heroImg.classList.remove('sprite-attack-right', 'sprite-hit', 'sprite-victory');
+    }
+    if (demonImg) {
+      demonImg.classList.remove('sprite-attack-left', 'sprite-hit', 'sprite-defeated');
+    }
+    if (beam) {
+      beam.classList.remove('beam-crit', 'beam-hurt');
+    }
   }
 
   function triggerBattlePopup(type, text) {
@@ -1740,6 +1757,52 @@
       targetBox.classList.remove('shake-hit');
       void targetBox.offsetWidth;
       targetBox.classList.add('shake-hit');
+    }
+
+    const heroImg = document.getElementById('battle-hero-sprite');
+    const demonImg = document.getElementById('battle-demon-sprite');
+    const beam = document.getElementById('battle-fx-beam');
+
+    if (beam) {
+      beam.classList.remove('beam-crit', 'beam-hurt');
+      void beam.offsetWidth;
+      beam.classList.add(type === 'crit' ? 'beam-crit' : 'beam-hurt');
+    }
+
+    if (type === 'crit') {
+      if (heroImg) {
+        heroImg.classList.remove('sprite-attack-right', 'sprite-hit');
+        void heroImg.offsetWidth;
+        heroImg.classList.add('sprite-attack-right');
+      }
+      if (demonImg) {
+        demonImg.classList.remove('sprite-hit', 'sprite-attack-left');
+        void demonImg.offsetWidth;
+        demonImg.classList.add('sprite-hit');
+      }
+      setTimeout(function() {
+        if (heroImg) heroImg.classList.remove('sprite-attack-right');
+        if (demonImg) demonImg.classList.remove('sprite-hit');
+        if (demonHp <= 0) {
+          if (demonImg) demonImg.classList.add('sprite-defeated');
+          if (heroImg) heroImg.classList.add('sprite-victory');
+        }
+      }, 560);
+    } else {
+      if (demonImg) {
+        demonImg.classList.remove('sprite-attack-left', 'sprite-hit');
+        void demonImg.offsetWidth;
+        demonImg.classList.add('sprite-attack-left');
+      }
+      if (heroImg) {
+        heroImg.classList.remove('sprite-hit', 'sprite-attack-right');
+        void heroImg.offsetWidth;
+        heroImg.classList.add('sprite-hit');
+      }
+      setTimeout(function() {
+        if (demonImg) demonImg.classList.remove('sprite-attack-left');
+        if (heroImg) heroImg.classList.remove('sprite-hit');
+      }, 560);
     }
   }
 
