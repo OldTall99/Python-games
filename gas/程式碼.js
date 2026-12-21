@@ -105,6 +105,8 @@ function dispatchApiAction_(action, args) {
       return saveTeacherConfig(a[0], a[1], a[2]);
     case 'getTeacherScoresReport':
       return getTeacherScoresReport(a[0]);
+    case 'setStudentLeaveStatus':
+      return setStudentLeaveStatus(a[0], a[1]);
     case 'getTeacherAiKeyStatus':
       return getTeacherAiKeyStatus(a[0]);
     case 'saveTeacherGeminiApiKey':
@@ -1279,10 +1281,30 @@ function getStudentUnitPortal(classSeat, studentId) {
       if (!resolvedStudentName && rowName) {
         resolvedStudentName = rowName;
       }
+      const isLeave = isLeaveScoreValue_(matchedRow[4], matchedRow[10]);
+      if (isLeave) {
+        return {
+          unitTitle: uTitle,
+          isActiveUnit: (uTitle === activeUnitTitle),
+          hasRecord: true,
+          isOnLeave: true,
+          recordedName: rosterName || rowName,
+          bestScore: '-',
+          stage1Score: '-',
+          stage2Score: '-',
+          stage3Score: '-',
+          stage4Score: '-',
+          elapsedSeconds: '-',
+          weaknessDiagnosis: '請假',
+          attemptCount: 0,
+          lastUpdated: formatCellDateOrStr(matchedRow[0])
+        };
+      }
       return {
         unitTitle: uTitle,
         isActiveUnit: (uTitle === activeUnitTitle),
         hasRecord: true,
+        isOnLeave: false,
         recordedName: rosterName || rowName,
         bestScore: safeNum(matchedRow[4], 0),
         stage1Score: safeNum(matchedRow[5], 0),
@@ -1300,6 +1322,7 @@ function getStudentUnitPortal(classSeat, studentId) {
       unitTitle: uTitle,
       isActiveUnit: (uTitle === activeUnitTitle),
       hasRecord: false,
+      isOnLeave: false,
       recordedName: rosterName,
       bestScore: null,
       stage1Score: 0,
@@ -1391,6 +1414,170 @@ function saveTeacherConfig(password, newConfig, setAsActive) {
 }
 
 /**
+ * 內部共用：判斷試算表成績列是否為「請假（-）」紀錄
+ */
+function isLeaveScoreValue_(scoreVal, diagVal) {
+  const s = String(scoreVal == null ? '' : scoreVal).trim();
+  const d = String(diagVal == null ? '' : diagVal).trim();
+  return s === '-' || d === '請假';
+}
+
+/**
+ * 內部共用：在指定成績工作表寫入或更新單一學生的「請假」紀錄（成績欄顯示 "-"）
+ */
+function upsertStudentLeaveRow_(sheet, unitTitle, classSeat, studentName, now) {
+  if (sheet.getLastRow() === 0) {
+    ensureScoreSheetSchema(sheet);
+  }
+  const lastRow = sheet.getLastRow();
+  let existingRowIndex = -1;
+  if (lastRow >= 2) {
+    const existingData = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
+    for (let i = 0; i < existingData.length; i++) {
+      if (
+        String(existingData[i][1]).trim() === unitTitle &&
+        normalizeLoginCode(existingData[i][2]).replace(/[-－]/g, '') === classSeat
+      ) {
+        existingRowIndex = i + 2;
+        break;
+      }
+    }
+  }
+
+  const targetRowIdx = existingRowIndex === -1 ? (lastRow + 1) : existingRowIndex;
+  const targetRange = sheet.getRange(targetRowIdx, 1, 1, 13);
+  // 將分數欄設為純文字 '@'，確保試算表精準顯示 "-" 不會被誤判為公式或數值
+  sheet.getRange(targetRowIdx, 1, 1, 11).setNumberFormat('@');
+  sheet.getRange(targetRowIdx, 12).setNumberFormat('0');
+  sheet.getRange(targetRowIdx, 13).setNumberFormat('@');
+
+  targetRange.setValues([[
+    now,
+    unitTitle,
+    classSeat,
+    studentName,
+    '-',
+    '-',
+    '-',
+    '-',
+    '-',
+    '-',
+    '請假',
+    0,
+    '教師登記請假'
+  ]]);
+}
+
+/**
+ * 內部共用：取消指定工作表中的學生請假列（僅在該列確實為請假紀錄時刪除，避免誤刪正式分數）
+ */
+function deleteStudentLeaveRow_(sheet, unitTitle, classSeat) {
+  if (!sheet || sheet.getLastRow() < 2) return false;
+  const lastRow = sheet.getLastRow();
+  const rows = sheet.getRange(2, 1, lastRow - 1, 11).getValues();
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (
+      String(rows[i][1]).trim() === unitTitle &&
+      normalizeLoginCode(rows[i][2]).replace(/[-－]/g, '') === classSeat &&
+      isLeaveScoreValue_(rows[i][4], rows[i][10])
+    ) {
+      sheet.deleteRow(i + 2);
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 教師後台：替個別學生登記或取消「請假」（登記後試算表成績顯示為 "-"）
+ */
+function setStudentLeaveStatus(password, payload) {
+  if (!payload || typeof payload !== 'object') {
+    return { success: false, message: '請假資料格式不正確！' };
+  }
+
+  const ss = getOrCreateSpreadsheet();
+  if (!verifyTeacherPasswordInternal_(ss, password)) {
+    return { success: false, authFailed: true, message: '教師密碼或登入憑證已失效，請重新登入！' };
+  }
+
+  const unitTitle = String(payload.unitTitle || '').trim();
+  const classSeat = normalizeLoginCode(payload.classSeat || '').replace(/[-－]/g, '');
+  let studentName = String(payload.studentName || '').trim();
+  const mode = String(payload.mode || 'mark').trim().toLowerCase(); // 'mark' | 'cancel'
+
+  if (!unitTitle || unitTitle === 'ALL') {
+    return { success: false, message: '⚠️ 請先選擇特定單元再登記或取消請假！' };
+  }
+  if (!classSeat) {
+    return { success: false, message: '⚠️ 缺少班級座號，無法登記請假！' };
+  }
+
+  // 若前端未帶姓名，嘗試從名單快取補齊
+  if (!studentName) {
+    const loaded = loadRosterIndex(ss, false);
+    if (loaded.ok && loaded.index && loaded.index[classSeat] && loaded.index[classSeat][0]) {
+      studentName = String(loaded.index[classSeat][0][1] || '').trim();
+    }
+  }
+
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    initSheetsIfNeeded();
+    const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
+    const unitScoreSheet = getOrCreateUnitScoreSheet(ss, unitTitle);
+    const masterSheet = ss.getSheetByName(SHEET_SCORES);
+
+    if (mode === 'cancel') {
+      const removedUnit = deleteStudentLeaveRow_(unitScoreSheet, unitTitle, classSeat);
+      const removedMaster = masterSheet ? deleteStudentLeaveRow_(masterSheet, unitTitle, classSeat) : false;
+      if (!removedUnit && !removedMaster) {
+        return { success: false, message: '找不到該學生的請假紀錄，或該生已有正式作答成績。' };
+      }
+      return {
+        success: true,
+        isOnLeave: false,
+        unitTitle: unitTitle,
+        classSeat: classSeat,
+        message: '↩ 已取消 ' + classSeat + (studentName ? ' ' + studentName : '') + ' 在「' + unitTitle + '」的請假登記。'
+      };
+    }
+
+    upsertStudentLeaveRow_(unitScoreSheet, unitTitle, classSeat, studentName, now);
+    if (masterSheet) {
+      upsertStudentLeaveRow_(masterSheet, unitTitle, classSeat, studentName, now);
+    }
+
+    return {
+      success: true,
+      isOnLeave: true,
+      message: '📝 已登記 ' + classSeat + (studentName ? ' ' + studentName : '') + ' 請假，試算表成績已寫入「-」！',
+      record: {
+        lastUpdated: now,
+        unitTitle: unitTitle,
+        classSeat: classSeat,
+        studentName: studentName,
+        isOnLeave: true,
+        bestScore: '-',
+        stage1Score: '-',
+        stage2Score: '-',
+        stage3Score: '-',
+        stage4Score: '-',
+        elapsedSeconds: '-',
+        weaknessDiagnosis: '請假',
+        attemptCount: 0,
+        retryHistory: '教師登記請假'
+      }
+    };
+  } catch (err) {
+    return { success: false, message: '更新請假狀態時發生錯誤：' + err.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * 在指定的成績工作表中新增或更新學生最高分與歷次挑戰紀錄
  */
 function upsertStudentScoreRow(sheet, result, now) {
@@ -1463,6 +1650,39 @@ function upsertStudentScoreRow(sheet, result, now) {
   } else {
     const rowRange = sheet.getRange(existingRowIndex, 1, 1, 13);
     const rowVals = rowRange.getValues()[0];
+    const wasOnLeave = isLeaveScoreValue_(rowVals[4], rowVals[10]);
+
+    if (wasOnLeave) {
+      // 原為請假（-）的學生日後回校補作完成，覆蓋為正式數值成績並視為第 1 次挑戰
+      sheet.getRange(existingRowIndex, 1, 1, 4).setNumberFormat('@');
+      sheet.getRange(existingRowIndex, 5, 1, 6).setNumberFormat('0.##');
+      sheet.getRange(existingRowIndex, 11).setNumberFormat('@');
+      sheet.getRange(existingRowIndex, 12).setNumberFormat('0');
+      sheet.getRange(existingRowIndex, 13).setNumberFormat('@');
+
+      rowRange.setValues([[
+        now,
+        unitTitle,
+        classSeat,
+        studentName || String(rowVals[3] || '').trim(),
+        newTotal,
+        newS1,
+        newS2,
+        newS3,
+        newS4,
+        newSec,
+        newWeakness,
+        1,
+        '原登記請假，已補作完成'
+      ]]);
+
+      return {
+        isFirstAttempt: true,
+        isNewRecord: true,
+        attemptCount: 1,
+        bestScore: newTotal
+      };
+    }
 
     const prevBest = Number(rowVals[4] || 0);
     const prevCount = Number(rowVals[11] || 1);
@@ -1731,19 +1951,21 @@ function getTeacherScoresReport(password) {
         if (seenKeySet.has(dedupKey)) return;
         seenKeySet.add(dedupKey);
 
+        const isLeave = isLeaveScoreValue_(r[4], r[10]);
         records.push({
           lastUpdated: formatCellDateOrStr(r[0]),
           unitTitle: uTitle,
           classSeat: classSeat,
           studentName: studentName,
-          bestScore: safeNum(r[4], 0),
-          stage1Score: safeNum(r[5], 0),
-          stage2Score: safeNum(r[6], 0),
-          stage3Score: safeNum(r[7], 0),
-          stage4Score: safeNum(r[8], 0),
-          elapsedSeconds: safeNum(r[9], 0),
+          isOnLeave: isLeave,
+          bestScore: isLeave ? '-' : safeNum(r[4], 0),
+          stage1Score: isLeave ? '-' : safeNum(r[5], 0),
+          stage2Score: isLeave ? '-' : safeNum(r[6], 0),
+          stage3Score: isLeave ? '-' : safeNum(r[7], 0),
+          stage4Score: isLeave ? '-' : safeNum(r[8], 0),
+          elapsedSeconds: isLeave ? '-' : safeNum(r[9], 0),
           weaknessDiagnosis: String(r[10] || '').trim(),
-          attemptCount: safeNum(r[11], 1),
+          attemptCount: isLeave ? 0 : safeNum(r[11], 1),
           retryHistory: String(r[12] || '尚無重試紀錄').trim()
         });
       });

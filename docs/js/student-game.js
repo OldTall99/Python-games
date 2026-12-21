@@ -946,7 +946,10 @@
       '👋 ' + getStudentDisplayLabel(studentInfo) + ' 的各單元學習與成績總覽';
 
     const totalUnits = studentUnitRecords.length;
-    const completedRecords = studentUnitRecords.filter(function(r) { return r.hasRecord; });
+    const isPortalLeave = function(r) {
+      return Boolean(r && (r.isOnLeave || String(r.bestScore == null ? '' : r.bestScore).trim() === '-'));
+    };
+    const completedRecords = studentUnitRecords.filter(function(r) { return r.hasRecord && !isPortalLeave(r); });
     const completedCount = completedRecords.length;
     const avgScore = completedCount > 0
       ? Math.round(completedRecords.reduce(function(sum, r) { return sum + Number(r.bestScore || 0); }, 0) / completedCount)
@@ -973,6 +976,7 @@
     }
 
     listBox.innerHTML = studentUnitRecords.map(function(rec, idx) {
+      const onLeave = isPortalLeave(rec);
       const tagHtml = rec.isActiveUnit
         ? '<span class="unit-active-tag">🔥 本週最新單元</span>'
         : '<span class="unit-history-tag">📚 歷次單元</span>';
@@ -981,28 +985,35 @@
         ? '<span style="color:#fde68a; font-size:0.86rem; margin-left:8px;">（試算表登記姓名：' + escapeHtml(rec.recordedName) + '）</span>'
         : '';
 
-      const detailHtml = rec.hasRecord
-        ? '<div style="color:#cbd5e1; font-size:0.92rem; margin-top:6px;">' +
-            '已挑戰 <strong>' + rec.attemptCount + '</strong> 次 ｜ ' +
-            '各關最高明細：填空 <strong>' + rec.stage1Score + '</strong>/20、重組 <strong>' + rec.stage2Score + '</strong>/30、詠唱戰 <strong>' + rec.stage3Score + '</strong>/30、迷宮 <strong>' + rec.stage4Score + '</strong>/20' +
-          '</div>' +
-          (rec.weaknessDiagnosis
-            ? '<div style="color:#fde68a; font-size:0.86rem; margin-top:4px;">🩺 診斷紀錄：' + escapeHtml(rec.weaknessDiagnosis) + '</div>'
-            : '')
-        : '<div style="color:#94a3b8; font-size:0.92rem; margin-top:6px;">尚未挑戰此單元，點擊右側按鈕開始第一輪邏輯解碼！</div>';
+      const detailHtml = onLeave
+        ? '<div style="color:#cbd5e1; font-size:0.92rem; margin-top:6px;">📝 老師已登記本單元請假（成績記為 <strong>-</strong>）；若要補作可點擊右側按鈕開始挑戰，完成後會自動更新為實得分數！</div>'
+        : (rec.hasRecord
+          ? '<div style="color:#cbd5e1; font-size:0.92rem; margin-top:6px;">' +
+              '已挑戰 <strong>' + rec.attemptCount + '</strong> 次 ｜ ' +
+              '各關最高明細：填空 <strong>' + rec.stage1Score + '</strong>/20、重組 <strong>' + rec.stage2Score + '</strong>/30、詠唱戰 <strong>' + rec.stage3Score + '</strong>/30、迷宮 <strong>' + rec.stage4Score + '</strong>/20' +
+            '</div>' +
+            (rec.weaknessDiagnosis
+              ? '<div style="color:#fde68a; font-size:0.86rem; margin-top:4px;">🩺 診斷紀錄：' + escapeHtml(rec.weaknessDiagnosis) + '</div>'
+              : '')
+          : '<div style="color:#94a3b8; font-size:0.92rem; margin-top:6px;">尚未挑戰此單元，點擊右側按鈕開始第一輪邏輯解碼！</div>');
 
-      const scorePillHtml = rec.hasRecord
-        ? '<div class="unit-score-pill" style="border-color:rgba(34,197,94,0.55);">' +
-            '<div style="font-size:0.8rem; color:#86efac; font-weight:700;">最高採計成績</div>' +
-            '<div style="font-size:1.55rem; font-weight:900; color:#ffffff;">' + rec.bestScore + ' <span style="font-size:0.95rem; font-weight:600; color:#cbd5e1;">分</span></div>' +
+      const scorePillHtml = onLeave
+        ? '<div class="unit-score-pill" style="border-color:rgba(148,163,184,0.6);">' +
+            '<div style="font-size:0.8rem; color:#cbd5e1; font-weight:700;">目前狀態</div>' +
+            '<div style="font-size:1.35rem; font-weight:900; color:#e2e8f0;">請假 (-)</div>' +
           '</div>'
-        : '<div class="unit-score-pill">' +
-            '<div style="font-size:0.8rem; color:#94a3b8; font-weight:700;">目前成績</div>' +
-            '<div style="font-size:1.35rem; font-weight:800; color:#64748b;">尚未挑戰</div>' +
-          '</div>';
+        : (rec.hasRecord
+          ? '<div class="unit-score-pill" style="border-color:rgba(34,197,94,0.55);">' +
+              '<div style="font-size:0.8rem; color:#86efac; font-weight:700;">最高採計成績</div>' +
+              '<div style="font-size:1.55rem; font-weight:900; color:#ffffff;">' + rec.bestScore + ' <span style="font-size:0.95rem; font-weight:600; color:#cbd5e1;">分</span></div>' +
+            '</div>'
+          : '<div class="unit-score-pill">' +
+              '<div style="font-size:0.8rem; color:#94a3b8; font-weight:700;">目前成績</div>' +
+              '<div style="font-size:1.35rem; font-weight:800; color:#64748b;">尚未挑戰</div>' +
+            '</div>');
 
-      const btnClass = rec.hasRecord ? 'btn btn-warning' : 'btn btn-success';
-      const btnText = rec.hasRecord ? '🔄 再次挑戰' : '🚀 開始挑戰';
+      const btnClass = (rec.hasRecord && !onLeave) ? 'btn btn-warning' : 'btn btn-success';
+      const btnText = onLeave ? '🚀 補作挑戰' : (rec.hasRecord ? '🔄 再次挑戰' : '🚀 開始挑戰');
 
       return '<div class="unit-record-card ' + (rec.isActiveUnit ? 'is-current-week' : '') + '">' +
         '<div style="flex:1; min-width:260px;">' +

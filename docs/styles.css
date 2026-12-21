@@ -1756,4 +1756,60 @@
       font-size: 0.84rem;
       text-align: center;
     }
+    /* 教師成績頁：個別學生請假登記標籤與操作按鈕 */
+    .score-pill-leave {
+      background: rgba(148, 163, 184, 0.2);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      color: #cbd5e1;
+    }
+    .missing-student-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      border-radius: 999px;
+      padding: 4px 6px 4px 11px;
+      font-size: 0.84rem;
+      margin: 4px 6px 4px 0;
+      font-family: Consolas, "Microsoft JhengHei", monospace;
+    }
+    .btn-leave-mini {
+      background: rgba(99, 102, 241, 0.22);
+      border: 1px solid rgba(129, 140, 248, 0.7);
+      color: #e0e7ff;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn-leave-mini:hover:not(:disabled) {
+      background: rgba(99, 102, 241, 0.45);
+      color: #ffffff;
+    }
+    .btn-leave-cancel {
+      background: rgba(248, 113, 113, 0.16);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      color: #fecaca;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn-leave-cancel:hover:not(:disabled) {
+      background: rgba(248, 113, 113, 0.35);
+      color: #ffffff;
+    }
+    .btn-leave-mini:disabled,
+    .btn-leave-cancel:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .hidden { display: none !important; }

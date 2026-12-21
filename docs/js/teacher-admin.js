@@ -1247,6 +1247,154 @@
     renderTeacherScoresTable();
   }
 
+  function isLeaveRecord(r) {
+    if (!r) return false;
+    return Boolean(
+      r.isOnLeave ||
+      String(r.bestScore == null ? '' : r.bestScore).trim() === '-' ||
+      String(r.weaknessDiagnosis || '').trim() === '請假'
+    );
+  }
+
+  function applyLocalLeaveChange(unitTitle, classSeat, studentName, mode, serverRecord) {
+    const normSeat = normalizeLoginInput(classSeat).replace(/[-－]/g, '');
+    const existingIdx = teacherScoresAllRecords.findIndex(function(r) {
+      return r.unitTitle === unitTitle &&
+        normalizeLoginInput(r.classSeat).replace(/[-－]/g, '') === normSeat;
+    });
+
+    if (mode === 'cancel') {
+      if (existingIdx !== -1) {
+        teacherScoresAllRecords.splice(existingIdx, 1);
+      }
+      const localKey = normSeat + '__' + unitTitle;
+      if (localSessionRecords[localKey] && localSessionRecords[localKey].isOnLeave) {
+        delete localSessionRecords[localKey];
+      }
+    } else {
+      const leaveRec = serverRecord || {
+        lastUpdated: '剛剛登記請假',
+        unitTitle: unitTitle,
+        classSeat: normSeat,
+        studentName: studentName || '',
+        isOnLeave: true,
+        bestScore: '-',
+        stage1Score: '-',
+        stage2Score: '-',
+        stage3Score: '-',
+        stage4Score: '-',
+        elapsedSeconds: '-',
+        weaknessDiagnosis: '請假',
+        attemptCount: 0,
+        retryHistory: '教師登記請假'
+      };
+      if (existingIdx !== -1) {
+        teacherScoresAllRecords[existingIdx] = leaveRec;
+      } else {
+        teacherScoresAllRecords.push(leaveRec);
+      }
+      if (!isCloudBackendEnabled()) {
+        localSessionRecords[normSeat + '__' + unitTitle] = {
+          hasRecord: true,
+          isOnLeave: true,
+          recordedName: studentName || '',
+          bestScore: '-',
+          stage1Score: '-',
+          stage2Score: '-',
+          stage3Score: '-',
+          stage4Score: '-',
+          elapsedSeconds: '-',
+          attemptCount: 0,
+          weaknessDiagnosis: '請假'
+        };
+      }
+    }
+    renderScoreClassChips();
+    renderTeacherScoresTable();
+  }
+
+  function updateStudentLeaveStatus(unitTitle, classSeat, studentName, mode, triggerBtn) {
+    const msgBox = document.getElementById('t-scores-msg');
+    if (!unitTitle || unitTitle === 'ALL') {
+      showInlineError(msgBox, '⚠️ 請先在上方「選擇單元」切換為特定單元後，再登記請假！');
+      return;
+    }
+
+    const origText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = '同步中...';
+    }
+
+    if (!isCloudBackendEnabled()) {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origText;
+      }
+      applyLocalLeaveChange(unitTitle, classSeat, studentName, mode, null);
+      if (msgBox) {
+        msgBox.className = 'feedback fb-ok';
+        msgBox.textContent = mode === 'cancel'
+          ? '💻 本機預覽：已取消 ' + classSeat + (studentName ? ' ' + studentName : '') + ' 的請假登記。'
+          : '💻 本機預覽：已登記 ' + classSeat + (studentName ? ' ' + studentName : '') + ' 請假（成績顯示「-」）。';
+        msgBox.classList.remove('hidden');
+      }
+      return;
+    }
+
+    gasApiCall('setStudentLeaveStatus', [verifiedTeacherPwd, {
+      unitTitle: unitTitle,
+      classSeat: classSeat,
+      studentName: studentName || '',
+      mode: mode
+    }], function(res) {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origText;
+      }
+      if (!res || !res.success) {
+        showInlineError(msgBox, (res && res.message) || '⚠️ 更新請假狀態失敗，請再試一次！');
+        return;
+      }
+      applyLocalLeaveChange(unitTitle, classSeat, studentName, mode, res.record || null);
+      if (msgBox) {
+        msgBox.className = 'feedback fb-ok';
+        msgBox.textContent = res.message;
+        msgBox.classList.remove('hidden');
+      }
+    }, function(err) {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origText;
+      }
+      showInlineError(msgBox, '登記請假發生錯誤：' + err.message);
+    }, 20000);
+  }
+
+  function markStudentLeaveFromBtn(btn) {
+    if (!btn) return;
+    const unitTitle = btn.dataset.unit || document.getElementById('score-filter-unit').value;
+    const classSeat = btn.dataset.seat || '';
+    const studentName = btn.dataset.name || '';
+    const hasScore = btn.dataset.hasScore === '1';
+    const label = classSeat + (studentName ? ' ' + studentName : '');
+
+    if (hasScore) {
+      if (!window.confirm('確定要將「' + label + '」在「' + unitTitle + '」的既有成績改登記為「請假（-）」嗎？')) {
+        return;
+      }
+    }
+    updateStudentLeaveStatus(unitTitle, classSeat, studentName, 'mark', btn);
+  }
+
+  function cancelStudentLeaveFromBtn(btn) {
+    if (!btn) return;
+    const unitTitle = btn.dataset.unit || document.getElementById('score-filter-unit').value;
+    const classSeat = btn.dataset.seat || '';
+    const studentName = btn.dataset.name || '';
+    updateStudentLeaveStatus(unitTitle, classSeat, studentName, 'cancel', btn);
+  }
+
   function getFilteredTeacherScoreRecords() {
     const selectedUnit = document.getElementById('score-filter-unit').value;
     const sortMode = document.getElementById('score-filter-sort').value;
@@ -1264,10 +1412,14 @@
     });
 
     filtered.sort(function(a, b) {
+      const aLeave = isLeaveRecord(a);
+      const bLeave = isLeaveRecord(b);
       if (sortMode === 'score_desc') {
+        if (aLeave !== bLeave) return aLeave ? 1 : -1;
         return (Number(b.bestScore || 0) - Number(a.bestScore || 0)) || String(a.classSeat || '').localeCompare(String(b.classSeat || ''), 'zh-TW', { numeric: true });
       }
       if (sortMode === 'score_asc') {
+        if (aLeave !== bLeave) return aLeave ? 1 : -1;
         return (Number(a.bestScore || 0) - Number(b.bestScore || 0)) || String(a.classSeat || '').localeCompare(String(b.classSeat || ''), 'zh-TW', { numeric: true });
       }
       if (sortMode === 'attempts_desc') {
@@ -1316,14 +1468,17 @@
     const selectedUnit = document.getElementById('score-filter-unit').value;
     const keyword = String(document.getElementById('score-filter-search').value || '').trim().toLowerCase();
 
-    const count = records.length;
+    const scoredRecords = records.filter(function(r) { return !isLeaveRecord(r); });
+    const leaveRecords = records.filter(isLeaveRecord);
+    const count = scoredRecords.length;
+    const leaveCount = leaveRecords.length;
     const avg = count > 0
-      ? (records.reduce(function(sum, r) { return sum + Number(r.bestScore || 0); }, 0) / count).toFixed(1)
+      ? (scoredRecords.reduce(function(sum, r) { return sum + Number(r.bestScore || 0); }, 0) / count).toFixed(1)
       : '0.0';
-    const highCount = records.filter(function(r) { return Number(r.bestScore || 0) >= 80; }).length;
-    const lowCount = records.filter(function(r) { return Number(r.bestScore || 0) < 60; }).length;
+    const highCount = scoredRecords.filter(function(r) { return Number(r.bestScore || 0) >= 80; }).length;
+    const lowCount = scoredRecords.filter(function(r) { return Number(r.bestScore || 0) < 60; }).length;
 
-    // 比對名單計算未作答學生（選取單一單元時啟用）
+    // 比對名單計算未作答學生（選取單一單元時啟用；已登記請假者不再列入未作答）
     currentMissingStudents = [];
     let rosterInScopeCount = 0;
     if (selectedUnit !== 'ALL' && teacherScoresRoster.length > 0) {
@@ -1349,8 +1504,12 @@
     }
 
     if (kpiBox) {
-      const doneSubText = rosterInScopeCount > 0
-        ? ('<div style="font-size:0.8rem; color:#94a3b8; margin-top:2px;">名單共 ' + rosterInScopeCount + ' 人｜未作答 ' + currentMissingStudents.length + ' 人</div>')
+      const subParts = [];
+      if (rosterInScopeCount > 0) subParts.push('名單 ' + rosterInScopeCount + ' 人');
+      if (leaveCount > 0) subParts.push('請假 ' + leaveCount + ' 人');
+      if (rosterInScopeCount > 0) subParts.push('未作答 ' + currentMissingStudents.length + ' 人');
+      const doneSubText = subParts.length > 0
+        ? ('<div style="font-size:0.8rem; color:#94a3b8; margin-top:2px;">' + subParts.join('｜') + '</div>')
         : '';
       kpiBox.innerHTML =
         '<div class="portal-stat-box">' +
@@ -1359,7 +1518,7 @@
           doneSubText +
         '</div>' +
         '<div class="portal-stat-box">' +
-          '<div style="color:#94a3b8; font-size:0.86rem;">平均最高分</div>' +
+          '<div style="color:#94a3b8; font-size:0.86rem;">平均最高分（不含請假）</div>' +
           '<div style="font-size:1.5rem; font-weight:800; color:var(--warm);">' + avg + ' 分</div>' +
         '</div>' +
         '<div class="portal-stat-box">' +
@@ -1372,19 +1531,19 @@
         '</div>';
     }
 
-    // 渲染各關平均與全班弱點統計
+    // 渲染各關平均與全班弱點統計（僅計算實際有作答分數的學生，排除請假 "-"）
     if (analyticsBox) {
       if (count > 0) {
-        const avgS1 = (records.reduce(function(s, r) { return s + Number(r.stage1Score || 0); }, 0) / count).toFixed(1);
-        const avgS2 = (records.reduce(function(s, r) { return s + Number(r.stage2Score || 0); }, 0) / count).toFixed(1);
-        const avgS3 = (records.reduce(function(s, r) { return s + Number(r.stage3Score || 0); }, 0) / count).toFixed(1);
-        const avgS4 = (records.reduce(function(s, r) { return s + Number(r.stage4Score || 0); }, 0) / count).toFixed(1);
-        const avgSec = Math.round(records.reduce(function(s, r) { return s + Number(r.elapsedSeconds || 0); }, 0) / count);
+        const avgS1 = (scoredRecords.reduce(function(s, r) { return s + Number(r.stage1Score || 0); }, 0) / count).toFixed(1);
+        const avgS2 = (scoredRecords.reduce(function(s, r) { return s + Number(r.stage2Score || 0); }, 0) / count).toFixed(1);
+        const avgS3 = (scoredRecords.reduce(function(s, r) { return s + Number(r.stage3Score || 0); }, 0) / count).toFixed(1);
+        const avgS4 = (scoredRecords.reduce(function(s, r) { return s + Number(r.stage4Score || 0); }, 0) / count).toFixed(1);
+        const avgSec = Math.round(scoredRecords.reduce(function(s, r) { return s + Number(r.elapsedSeconds || 0); }, 0) / count);
 
         const weakCounts = {};
-        records.forEach(function(r) {
+        scoredRecords.forEach(function(r) {
           const raw = String(r.weaknessDiagnosis || '').trim();
-          if (!raw || raw.includes('四關概念通透')) return;
+          if (!raw || raw.includes('四關概念通透') || raw === '請假') return;
           raw.split(/[；;]+/).forEach(function(part) {
             const p = part.trim();
             if (p) weakCounts[p] = (weakCounts[p] || 0) + 1;
@@ -1419,24 +1578,25 @@
       }
     }
 
-    // 渲染尚未完成作答學生名單
+    // 渲染尚未完成作答學生名單（每位同學旁附「📝 請假」一鍵登記按鈕）
     if (missingBox) {
       if (selectedUnit !== 'ALL' && teacherScoresRoster.length > 0) {
         if (currentMissingStudents.length === 0) {
           missingBox.innerHTML =
-            '<div style="color:#86efac; font-weight:800; font-size:0.95rem;">🎉 目前篩選範圍內的名單學生（共 ' + rosterInScopeCount + ' 人）已全數完成本單元挑戰！</div>';
+            '<div style="color:#86efac; font-weight:800; font-size:0.95rem;">🎉 目前篩選範圍內的名單學生（共 ' + rosterInScopeCount + ' 人）已全數完成作答或登記請假！</div>';
         } else {
           const chips = currentMissingStudents.map(function(st) {
-            return '<span style="display:inline-block; background:rgba(15,23,42,0.85); border:1px solid rgba(251,191,36,0.45); color:#fde68a; border-radius:999px; padding:3px 10px; font-size:0.84rem; margin:3px 5px 3px 0; font-family:Consolas,\'Microsoft JhengHei\',monospace;">' +
-              escapeHtml(st.classSeat + (st.studentName ? ' ' + st.studentName : '')) +
+            return '<span class="missing-student-chip">' +
+              '<span>' + escapeHtml(st.classSeat + (st.studentName ? ' ' + st.studentName : '')) + '</span>' +
+              '<button type="button" class="btn-leave-mini" data-unit="' + escapeHtml(selectedUnit) + '" data-seat="' + escapeHtml(st.classSeat) + '" data-name="' + escapeHtml(st.studentName || '') + '" data-has-score="0" onclick="markStudentLeaveFromBtn(this)">📝 請假</button>' +
             '</span>';
           }).join('');
           missingBox.innerHTML =
             '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">' +
-              '<div style="font-weight:800; color:#fde68a; font-size:0.95rem;">📋 尚未完成本單元學生名單（共 ' + currentMissingStudents.length + ' / ' + rosterInScopeCount + ' 人未作答）：</div>' +
+              '<div style="font-weight:800; color:#fde68a; font-size:0.95rem;">📋 尚未完成本單元學生名單（共 ' + currentMissingStudents.length + ' / ' + rosterInScopeCount + ' 人未作答｜點擊「📝 請假」即可在試算表將成績記為「-」）：</div>' +
               '<button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.82rem;" onclick="copyMissingStudentsList()">📋 複製未交名單</button>' +
             '</div>' +
-            '<div style="max-height:140px; overflow-y:auto;">' + chips + '</div>';
+            '<div style="max-height:175px; overflow-y:auto;">' + chips + '</div>';
         }
         missingBox.classList.remove('hidden');
       } else {
@@ -1446,19 +1606,43 @@
 
     if (!tbody) return;
     if (records.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:26px; color:#94a3b8;">目前篩選條件下尚無學生作答成績紀錄。</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:26px; color:#94a3b8;">目前篩選條件下尚無學生作答或請假紀錄。</td></tr>';
       return;
     }
 
     tbody.innerHTML = records.map(function(r) {
+      const isLeave = isLeaveRecord(r);
+      const unitForRow = r.unitTitle || (selectedUnit !== 'ALL' ? selectedUnit : '');
+      const unitBadge = (selectedUnit === 'ALL' && r.unitTitle)
+        ? '<div style="font-size:0.82rem; color:#7dd3fc; margin-bottom:2px;">[' + escapeHtml(r.unitTitle) + ']</div>'
+        : '';
+
+      if (isLeave) {
+        return '<tr>' +
+          '<td style="font-family:Consolas,monospace; font-weight:800; color:#e2e8f0; white-space:nowrap;">' + escapeHtml(r.classSeat) + '</td>' +
+          '<td style="font-weight:700; white-space:nowrap;">' + escapeHtml(r.studentName) + '</td>' +
+          '<td style="min-width:108px; white-space:nowrap;"><span class="score-pill score-pill-leave">📝 請假 (-)</span></td>' +
+          '<td>' +
+            '<div style="font-size:0.84rem; color:#94a3b8; font-family:Consolas,\'Microsoft JhengHei\',monospace;">填 -/20 ｜ 組 -/30 ｜ 戰 -/30 ｜ 迷 -/20</div>' +
+            '<div style="font-size:0.8rem; color:#cbd5e1; margin-top:3px;">📝 已登記請假（試算表成績顯示「-」，學生日後補作將自動覆蓋）</div>' +
+          '</td>' +
+          '<td style="white-space:nowrap; color:#94a3b8;">-</td>' +
+          '<td>' +
+            unitBadge +
+            '<div style="font-size:0.9rem; color:#e2e8f0;">' + escapeHtml(r.lastUpdated || '-') + '</div>' +
+            '<div style="font-size:0.84rem; color:#94a3b8; margin-top:4px;">教師登記請假</div>' +
+          '</td>' +
+          '<td style="white-space:nowrap;">' +
+            '<button type="button" class="btn-leave-cancel" data-unit="' + escapeHtml(unitForRow) + '" data-seat="' + escapeHtml(r.classSeat) + '" data-name="' + escapeHtml(r.studentName || '') + '" onclick="cancelStudentLeaveFromBtn(this)">↩ 取消請假</button>' +
+          '</td>' +
+        '</tr>';
+      }
+
       const score = Number(r.bestScore || 0);
       const pillCls = score >= 80 ? 'score-pill-high' : (score >= 60 ? 'score-pill-mid' : 'score-pill-low');
       const retryText = (r.retryHistory && r.retryHistory !== '尚無重試紀錄')
         ? '<div style="font-size:0.84rem; color:#94a3b8; margin-top:4px;">' + escapeHtml(r.retryHistory) + '</div>'
         : '<div style="font-size:0.84rem; color:#64748b; margin-top:4px;">尚無重試紀錄</div>';
-      const unitBadge = (selectedUnit === 'ALL' && r.unitTitle)
-        ? '<div style="font-size:0.82rem; color:#7dd3fc; margin-bottom:2px;">[' + escapeHtml(r.unitTitle) + ']</div>'
-        : '';
       const stageDetail =
         '<div style="font-size:0.84rem; color:#e2e8f0; font-family:Consolas,\'Microsoft JhengHei\',monospace;">' +
           '填 <strong>' + Number(r.stage1Score || 0) + '</strong>/20 ｜ ' +
@@ -1482,14 +1666,17 @@
           '<div style="font-size:0.9rem; color:#e2e8f0;">' + escapeHtml(r.lastUpdated || '-') + '</div>' +
           retryText +
         '</td>' +
+        '<td style="white-space:nowrap;">' +
+          '<button type="button" class="btn-leave-mini" data-unit="' + escapeHtml(unitForRow) + '" data-seat="' + escapeHtml(r.classSeat) + '" data-name="' + escapeHtml(r.studentName || '') + '" data-has-score="1" onclick="markStudentLeaveFromBtn(this)">📝 登記請假</button>' +
+        '</td>' +
       '</tr>';
     }).join('');
   }
 
   function formatSafeCsvCell(v) {
     let s = String(v == null ? '' : v);
-    // 防範 CSV 公式注入（Formula Injection）：若以 = + - @ 或控制字元開頭，加上前導單引號
-    if (/^[=+\-@\t\r]/.test(s)) {
+    // 單獨的 "-" 代表請假標記直接原樣匯出；其餘以 = + - @ 或控制字元開頭的潛在公式字串加上前導單引號防注入
+    if (s !== '-' && /^[=+\-@\t\r]/.test(s)) {
       s = "'" + s;
     }
     return '"' + s.replace(/"/g, '""') + '"';
@@ -1511,18 +1698,19 @@
 
     const lines = [headers.map(formatSafeCsvCell).join(',')];
     records.forEach(function(r) {
+      const isLeave = isLeaveRecord(r);
       lines.push([
         r.unitTitle || '',
         r.classSeat,
         r.studentName,
-        r.bestScore,
-        Number(r.stage1Score || 0),
-        Number(r.stage2Score || 0),
-        Number(r.stage3Score || 0),
-        Number(r.stage4Score || 0),
-        Number(r.elapsedSeconds || 0),
-        r.weaknessDiagnosis || '',
-        r.attemptCount,
+        isLeave ? '-' : r.bestScore,
+        isLeave ? '-' : Number(r.stage1Score || 0),
+        isLeave ? '-' : Number(r.stage2Score || 0),
+        isLeave ? '-' : Number(r.stage3Score || 0),
+        isLeave ? '-' : Number(r.stage4Score || 0),
+        isLeave ? '-' : Number(r.elapsedSeconds || 0),
+        isLeave ? '請假' : (r.weaknessDiagnosis || ''),
+        isLeave ? 0 : r.attemptCount,
         r.lastUpdated,
         r.retryHistory
       ].map(formatSafeCsvCell).join(','));
