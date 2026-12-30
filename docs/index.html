@@ -271,7 +271,7 @@
       </div>
     </div>
 
-    <!-- 第四關：機器人尋寶導航（5x5 地圖＋關係運算子選擇題控制｜共 3 題） -->
+    <!-- 第四關：機器人尋寶導航（5x5 地圖＋Python 指令／運算子選擇題控制｜共 3 題） -->
     <div id="stage-4" class="card hidden">
       <div class="mascot-banner">
         <div class="mascot-avatar">
@@ -284,11 +284,11 @@
           </svg>
         </div>
         <div class="mascot-text" id="stage4-instruction-text">
-          <strong>第四關機器人尋寶導航：</strong>閱讀右側機器人導航 Python 程式，透過下方「關係運算子選擇題（如 &gt;、&lt;、&gt;=、&lt;=、==、!=）」選擇正確運算子，控制機器人避開 🔥 陷阱、收集所有 💎 寶石並抵達 🏁 終點！
+          <strong>第四關機器人尋寶導航：</strong>閱讀右側機器人導航 Python 程式，透過下方「Python 指令／運算子選擇題」選擇正確語法或運算子，控制機器人避開 🔥 陷阱、收集所有 💎 寶石並抵達 🏁 終點！
         </div>
       </div>
 
-      <h3 style="margin-top:0; font-size:1.3rem;">🤖 第四關：機器人尋寶導航 — 關係運算子選擇題控制（共 3 題｜20 分）</h3>
+      <h3 style="margin-top:0; font-size:1.3rem;">🤖 第四關：機器人尋寶導航 — Python 指令選擇題控制（共 3 題｜20 分）</h3>
       <div id="maze-progress-bar" class="maze-progress-bar"></div>
 
       <div style="background:rgba(56,189,248,0.12); border:1.5px solid rgba(56,189,248,0.45); border-radius:12px; padding:12px 16px; margin-bottom:18px;">
@@ -499,7 +499,7 @@
         <div style="font-size:0.84rem; color:#94a3b8; margin-top:2px;">可自由修改挖空行號、正確答案與下拉選項（以逗號 `,` 分隔）</div>
         <div id="t-blanks-preview" style="background:var(--code-bg); padding:10px; border-radius:10px; margin-top:6px; font-size:0.95rem; max-height:240px; overflow-y:auto; border:1.5px solid #3b4f7a;"></div>
 
-        <label style="display:block; margin-top:14px;">6. 第四關：機器人尋寶導航（共 3 題地圖與關係運算子選擇題編輯）</label>
+        <label style="display:block; margin-top:14px;">6. 第四關：機器人尋寶導航（共 3 題地圖與 Python 指令／運算子選擇題編輯）</label>
         <div class="trace-box" style="padding:12px 14px; margin-top:6px; margin-bottom:0;">
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
             <span style="font-size:0.88rem; color:#7dd3fc; font-weight:700; white-space:nowrap;">編輯題號：</span>
@@ -559,12 +559,31 @@
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px;">
-            <span class="t-sub-label" style="margin:0;">關係運算子選擇題設定（選項僅限 &gt;、&lt;、&gt;=、&lt;=、==、!=）</span>
+            <span class="t-sub-label" style="margin:0;">指令／運算子選擇題設定（支援關係、邏輯、算術、迴圈等單元指令）</span>
             <button type="button" class="btn btn-outline btn-sm" style="padding:3px 9px; font-size:0.8rem;" onclick="addTeacherMazeChoice()">➕ 新增選擇題</button>
           </div>
+          <datalist id="maze-op-suggestions">
+            <option value=">"></option>
+            <option value="<"></option>
+            <option value=">="></option>
+            <option value="<="></option>
+            <option value="=="></option>
+            <option value="!="></option>
+            <option value="and"></option>
+            <option value="or"></option>
+            <option value="not"></option>
+            <option value="%"></option>
+            <option value="//"></option>
+            <option value="**"></option>
+            <option value="+="></option>
+            <option value="-="></option>
+            <option value="range(3)"></option>
+            <option value="while"></option>
+            <option value="elif"></option>
+          </datalist>
           <div id="t-maze-choices-editor" style="margin-top:6px;"></div>
 
-          <span class="t-sub-label" style="margin-top:8px;">機器人導航 Python 程式碼（條件挖空處請寫 <code>___</code>）</span>
+          <span class="t-sub-label" style="margin-top:8px;">機器人導航 Python 程式碼（支援 if/elif/else、for、while、變數步數，挖空處請寫 <code>___</code>）</span>
           <textarea id="t-bug-code" class="code-input" style="min-height:110px; margin-top:2px; font-size:0.9rem;" placeholder="例如：&#10;energy = 25&#10;for i in range(3):&#10;    前進 1 格()&#10;if energy ___ 20:&#10;    右轉 90 度()&#10;    前進 4 格()" oninput="markTeacherManualEdit()"></textarea>
         </div>
       </div>

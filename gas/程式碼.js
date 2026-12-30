@@ -2113,9 +2113,14 @@ function runTeacherAiAdjustServer(password, payload) {
 
       if (code >= 200 && code < 300) {
         const parsed = JSON.parse(text);
-        const rawText = parsed && parsed.candidates && parsed.candidates[0] &&
-          parsed.candidates[0].content && parsed.candidates[0].content.parts &&
-          parsed.candidates[0].content.parts[0] && parsed.candidates[0].content.parts[0].text;
+        const parts = parsed && parsed.candidates && parsed.candidates[0] &&
+          parsed.candidates[0].content && Array.isArray(parsed.candidates[0].content.parts)
+          ? parsed.candidates[0].content.parts
+          : [];
+        const answerPart = parts.find(function(p) {
+          return p && !p.thought && typeof p.text === 'string' && p.text.trim();
+        }) || parts[0];
+        const rawText = answerPart && answerPart.text;
         if (!rawText) {
           return { success: false, message: 'AI 未回傳有效的題目內容，請稍後再試一次。' };
         }

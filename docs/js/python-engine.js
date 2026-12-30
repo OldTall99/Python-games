@@ -257,7 +257,9 @@
       return d === 'U' ? 'L' : (d === 'L' ? 'D' : (d === 'D' ? 'R' : 'U'));
     }
     function stepForward(steps, lineIdx) {
-      const count = Math.max(1, Math.min(10, Number(steps) || 1));
+      const parsedNum = Number(steps);
+      if (!Number.isFinite(parsedNum) || parsedNum <= 0) return;
+      const count = Math.max(0, Math.min(10, Math.trunc(parsedNum)));
       for (let s = 0; s < count; s++) {
         if (haltedReason) return;
         totalActionSteps++;
@@ -332,6 +334,9 @@
 
         const t = line.text;
         const lineIdx = line.origIdx;
+        if (t === 'break') return 'break';
+        if (t === 'continue') return 'continue';
+
         if (t.startsWith('if ') && t.endsWith(':')) {
           const cond = t.slice(3, -1).trim();
           let res = false;
@@ -341,10 +346,12 @@
           if (i >= parsed.length || parsed[i].indent <= baseIndent) {
             haltedReason = 'indent';
             errorLineIndex = lineIdx;
-            return;
+            return null;
           }
-          if (res) execBlock(i, baseIndent + 1);
+          let flowSig = null;
+          if (res) flowSig = execBlock(i, baseIndent + 1);
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
+          if (flowSig) return flowSig;
         } else if (t.startsWith('elif ') && t.endsWith(':')) {
           const cond = t.slice(5, -1).trim();
           let res = false;
@@ -356,27 +363,31 @@
           if (i >= parsed.length || parsed[i].indent <= baseIndent) {
             haltedReason = 'indent';
             errorLineIndex = lineIdx;
-            return;
+            return null;
           }
-          if (res) execBlock(i, baseIndent + 1);
+          let flowSig = null;
+          if (res) flowSig = execBlock(i, baseIndent + 1);
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
+          if (flowSig) return flowSig;
         } else if (t === 'else:') {
           const enterElse = !lastIfMatched;
           i++;
           if (i >= parsed.length || parsed[i].indent <= baseIndent) {
             haltedReason = 'indent';
             errorLineIndex = lineIdx;
-            return;
+            return null;
           }
-          if (enterElse) execBlock(i, baseIndent + 1);
+          let flowSig = null;
+          if (enterElse) flowSig = execBlock(i, baseIndent + 1);
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
+          if (flowSig) return flowSig;
         } else if (t.startsWith('for ') && t.includes('range(') && t.endsWith(':')) {
           const m = t.match(/^for\s+([a-zA-Z_]\w*)\s+in\s+range\(([^)]+)\):/);
           i++;
           if (i >= parsed.length || parsed[i].indent <= baseIndent) {
             haltedReason = 'indent';
             errorLineIndex = lineIdx;
-            return;
+            return null;
           }
           if (m) {
             const loopVar = m[1];
@@ -390,14 +401,52 @@
               for (let v = start; step > 0 ? v < end : v > end; v += step) {
                 if (haltedReason || guard++ >= 30) break;
                 env[loopVar] = v;
-                execBlock(i, baseIndent + 1);
+                const sig = execBlock(i, baseIndent + 1);
+                if (sig === 'break') break;
               }
             }
           }
           while (i < parsed.length && parsed[i].indent > baseIndent) i++;
+        } else if (t.startsWith('while ') && t.endsWith(':')) {
+          const cond = t.slice(6, -1).trim();
+          i++;
+          if (i >= parsed.length || parsed[i].indent <= baseIndent) {
+            haltedReason = 'indent';
+            errorLineIndex = lineIdx;
+            return null;
+          }
+          let guard = 0;
+          while (!haltedReason && guard < 30) {
+            let condOk = false;
+            try { condOk = Boolean(safeEvalPythonExpr(cond, env)); } catch (e) {}
+            if (!condOk) break;
+            guard++;
+            const sig = execBlock(i, baseIndent + 1);
+            if (sig === 'break') break;
+          }
+          if (!haltedReason && guard >= 30) {
+            let stillTrue = false;
+            try { stillTrue = Boolean(safeEvalPythonExpr(cond, env)); } catch (e) {}
+            if (stillTrue) {
+              haltedReason = 'limit';
+              errorLineIndex = lineIdx;
+              return null;
+            }
+          }
+          while (i < parsed.length && parsed[i].indent > baseIndent) i++;
         } else if (t.startsWith('前進') || /^(?:move_forward|forward)\s*\(/.test(t)) {
-          const m = t.match(/(\d+)/);
-          stepForward(m ? Number(m[1]) : 1, lineIdx);
+          let stepsVal = 1;
+          const mFn = t.match(/^(?:前進|move_forward|forward)\s*\(([^)]*)\)/);
+          const mZh = t.match(/^前進\s+(.+?)\s*格(?:\s*\(\s*\))?$/);
+          if (mFn && mFn[1].trim()) {
+            try { stepsVal = Number(safeEvalPythonExpr(mFn[1].trim(), env)); } catch (e) { stepsVal = 1; }
+          } else if (mZh && mZh[1].trim()) {
+            try { stepsVal = Number(safeEvalPythonExpr(mZh[1].trim(), env)); } catch (e) { stepsVal = 1; }
+          } else {
+            const mNum = t.match(/(\d+)/);
+            if (mNum) stepsVal = Number(mNum[1]);
+          }
+          stepForward(stepsVal, lineIdx);
           i++;
         } else if (t.startsWith('右轉') || /^turn_right\s*\(/.test(t)) {
           totalActionSteps++;
@@ -487,6 +536,14 @@
           rawLines[lineIdx] = line.replace(ph, chosen);
           return;
         }
+        const origTok = String((ch && ch.correctOp) || '').trim();
+        if (origTok) {
+          const span = findPythonTokenSpan(line, origTok, 0);
+          if (span) {
+            rawLines[lineIdx] = line.slice(0, span.start) + chosen + line.slice(span.end);
+            return;
+          }
+        }
         const mOp = line.match(/(<=|>=|==|!=|<|>)/);
         if (mOp) {
           rawLines[lineIdx] = line.replace(mOp[0], chosen);
@@ -519,6 +576,179 @@
 
   function simulateRobotPath(mazeCfg, chosenOperator) {
     return simulateRobotChoices(mazeCfg, [chosenOperator]);
+  }
+
+  /**
+   * 驗證並自動修復 AI 生成的第四關機器人尋寶題：
+   * - 保留 AI 設計的單元程式碼、情境與選擇題
+   * - 若因陷阱擋路或起點座標些微偏移撞牆，自動移開擋路陷阱／平移起終點並校正寶石與終點
+   * - 若程式碼確實無法執行（如縮排錯誤、無窮迴圈或完全未移動），回傳 ok: false 與原因供上層回報教師
+   */
+  function autoRepairRobotMaze(mazeObj) {
+    if (!mazeObj || typeof mazeObj !== 'object') {
+      return { ok: false, reason: 'empty', message: '題目資料為空' };
+    }
+    const cleanMz = JSON.parse(JSON.stringify(mazeObj));
+    const size = Number(cleanMz.gridSize) || 5;
+    cleanMz.gridSize = size;
+    const choices = Array.isArray(cleanMz.choices) ? cleanMz.choices : [];
+    if (choices.length === 0) {
+      return { ok: false, reason: 'no_choices', message: '缺少選擇題設定' };
+    }
+    const correctOps = choices.map(function(ch) { return String(ch.correctOp || '').trim(); });
+    const repairNotes = [];
+
+    let simCheck = simulateRobotChoices(cleanMz, correctOps);
+
+    // 1. 若僅因陷阱擋路，改以無陷阱重跑並稍後移除擋路陷阱
+    if (simCheck.haltedReason === 'trap') {
+      const noTrapMz = Object.assign({}, cleanMz, { traps: [] });
+      const retrySim = simulateRobotChoices(noTrapMz, correctOps);
+      if (!retrySim.haltedReason && retrySim.finalPos &&
+          (retrySim.finalPos.r !== cleanMz.start.r || retrySim.finalPos.c !== cleanMz.start.c)) {
+        simCheck = retrySim;
+        repairNotes.push('已移除擋路的陷阱座標');
+      }
+    }
+
+    // 2. 若撞牆（超界），嘗試在 5x5 內尋找最接近原起點的合法起點位置，並同步平移陷阱與寶石
+    if (simCheck.haltedReason === 'wall') {
+      const origR = Number(cleanMz.start && cleanMz.start.r) || 0;
+      const origC = Number(cleanMz.start && cleanMz.start.c) || 0;
+      const origDir = (cleanMz.start && cleanMz.start.dir) || 'U';
+      const candidates = [];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (r === origR && c === origC) continue;
+          candidates.push({ r: r, c: c, dist: Math.abs(r - origR) + Math.abs(c - origC) });
+        }
+      }
+      candidates.sort(function(a, b) { return a.dist - b.dist; });
+
+      for (let k = 0; k < candidates.length; k++) {
+        const cand = candidates[k];
+        const testMz = Object.assign({}, cleanMz, {
+          start: { r: cand.r, c: cand.c, dir: origDir },
+          traps: []
+        });
+        const testSim = simulateRobotChoices(testMz, correctOps);
+        if (!testSim.haltedReason && testSim.finalPos &&
+            (testSim.finalPos.r !== cand.r || testSim.finalPos.c !== cand.c)) {
+          const dr = cand.r - origR;
+          const dc = cand.c - origC;
+          cleanMz.start = { r: cand.r, c: cand.c, dir: origDir };
+          cleanMz.traps = (cleanMz.traps || [])
+            .map(function(t) { return { r: t.r + dr, c: t.c + dc }; })
+            .filter(function(t) { return t.r >= 0 && t.r < size && t.c >= 0 && t.c < size; });
+          cleanMz.gems = (cleanMz.gems || [])
+            .map(function(g) { return { r: g.r + dr, c: g.c + dc }; })
+            .filter(function(g) { return g.r >= 0 && g.r < size && g.c >= 0 && g.c < size; });
+          simCheck = testSim;
+          repairNotes.push('已自動平移起終點座標避免撞牆');
+          break;
+        }
+      }
+    }
+
+    if (simCheck.haltedReason) {
+      const reasonMap = {
+        wall: '機器人路徑超出 5×5 邊界（撞牆）',
+        trap: '機器人路線踩到陷阱',
+        indent: '程式碼縮排語法不合法',
+        limit: '迴圈超過步數上限（疑似無窮迴圈）',
+        empty: '導航程式碼為空'
+      };
+      return {
+        ok: false,
+        reason: simCheck.haltedReason,
+        message: reasonMap[simCheck.haltedReason] || ('模擬失敗：' + simCheck.haltedReason)
+      };
+    }
+
+    if (!simCheck.finalPos ||
+        (simCheck.finalPos.r === cleanMz.start.r && simCheck.finalPos.c === cleanMz.start.c)) {
+      return {
+        ok: false,
+        reason: 'no_movement',
+        message: '代入正確答案後機器人原地停在起點未移動'
+      };
+    }
+
+    // 3. 依模擬終點校正 goal、清掉路徑上的陷阱、確保所有寶石位於路徑上
+    if (cleanMz.goal.r !== simCheck.finalPos.r || cleanMz.goal.c !== simCheck.finalPos.c) {
+      cleanMz.goal = { r: simCheck.finalPos.r, c: simCheck.finalPos.c };
+      repairNotes.push('已對齊模擬終點座標');
+    }
+
+    const visitedSet = new Set(simCheck.frames.map(function(f) { return f.r + ',' + f.c; }));
+    const startKey = cleanMz.start.r + ',' + cleanMz.start.c;
+    const goalKey = cleanMz.goal.r + ',' + cleanMz.goal.c;
+
+    const origTrapCount = (cleanMz.traps || []).length;
+    cleanMz.traps = (cleanMz.traps || []).filter(function(t) {
+      const k = t.r + ',' + t.c;
+      return t.r >= 0 && t.r < size && t.c >= 0 && t.c < size && !visitedSet.has(k);
+    });
+    if (cleanMz.traps.length < origTrapCount && repairNotes.indexOf('已移除擋路的陷阱座標') === -1) {
+      repairNotes.push('已移除擋路的陷阱座標');
+    }
+
+    // 若移除後完全沒陷阱，在路徑旁安全空格補上最多 3 個陷阱維持遊戲視覺張力
+    if (cleanMz.traps.length === 0) {
+      const trapSet = new Set();
+      for (let r = 0; r < size && cleanMz.traps.length < 3; r++) {
+        for (let c = 0; c < size && cleanMz.traps.length < 3; c++) {
+          const k = r + ',' + c;
+          if (visitedSet.has(k) || trapSet.has(k)) continue;
+          const nearPath = visitedSet.has((r - 1) + ',' + c) || visitedSet.has((r + 1) + ',' + c) ||
+            visitedSet.has(r + ',' + (c - 1)) || visitedSet.has(r + ',' + (c + 1));
+          if (nearPath) {
+            trapSet.add(k);
+            cleanMz.traps.push({ r: r, c: c });
+          }
+        }
+      }
+    }
+
+    const validGems = (cleanMz.gems || []).filter(function(g) {
+      const k = g.r + ',' + g.c;
+      return k !== startKey && k !== goalKey && visitedSet.has(k);
+    });
+    if (validGems.length > 0) {
+      cleanMz.gems = validGems;
+    } else {
+      const midCells = [];
+      simCheck.frames.forEach(function(f) {
+        const k = f.r + ',' + f.c;
+        if (k !== startKey && k !== goalKey && !midCells.some(function(m) { return m.r === f.r && m.c === f.c; })) {
+          midCells.push({ r: f.r, c: f.c });
+        }
+      });
+      if (midCells.length >= 2) {
+        cleanMz.gems = [midCells[Math.floor(midCells.length / 3)], midCells[Math.floor((midCells.length * 2) / 3)]];
+      } else if (midCells.length === 1) {
+        cleanMz.gems = [midCells[0]];
+      } else {
+        cleanMz.gems = [];
+      }
+    }
+
+    // 4. 最終複驗：確保代入正確答案後 100% 達成 missionComplete
+    const finalSim = simulateRobotChoices(cleanMz, correctOps);
+    if (!finalSim.missionComplete) {
+      return {
+        ok: false,
+        reason: finalSim.haltedReason || 'incomplete',
+        message: '校正後複驗仍無法完整抵達終點'
+      };
+    }
+
+    return {
+      ok: true,
+      maze: cleanMz,
+      repaired: repairNotes.length > 0,
+      repairNotes: repairNotes
+    };
   }
 
 

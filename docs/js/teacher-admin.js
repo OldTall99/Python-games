@@ -282,9 +282,6 @@
     mz.choices = choices;
 
     box.innerHTML = choices.map(function(ch, cIdx) {
-      const opOptionsHtml = VALID_RELATIONAL_OPS.map(function(op) {
-        return '<option value="' + escapeHtml(op) + '"' + (ch.correctOp === op ? ' selected' : '') + '>' + escapeHtml(op) + '</option>';
-      }).join('');
       const delBtn = choices.length > 1
         ? '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:0.76rem;" onclick="removeTeacherMazeChoice(' + cIdx + ')">刪除</button>'
         : '';
@@ -299,12 +296,12 @@
             '<input type="number" min="1" value="' + ((Number(ch.lineIndex) || 0) + 1) + '" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'lineIndex\', this.value)">' +
           '</div>' +
           '<div>' +
-            '<span class="t-sub-label">正確運算子</span>' +
-            '<select onchange="updateTeacherMazeChoiceField(' + cIdx + ', \'correctOp\', this.value)">' + opOptionsHtml + '</select>' +
+            '<span class="t-sub-label">正確指令／運算子</span>' +
+            '<input type="text" list="maze-op-suggestions" style="font-family:Consolas,monospace;" value="' + escapeHtml(ch.correctOp || '>') + '" placeholder="如 >、and、%、range(3)" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'correctOp\', this.value)">' +
           '</div>' +
           '<div>' +
-            '<span class="t-sub-label">選項(關係運算子)</span>' +
-            '<input type="text" style="font-family:Consolas,monospace;" value="' + escapeHtml((ch.options || ['>', '<', '==', '<=']).join(', ')) + '" placeholder=">, <, ==, <=" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'options\', this.value)">' +
+            '<span class="t-sub-label">選項（逗號分隔）</span>' +
+            '<input type="text" style="font-family:Consolas,monospace;" value="' + escapeHtml((ch.options || ['>', '<', '==', '<=']).join(', ')) + '" placeholder="如 >, <, ==, <= 或 and, or, not" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'options\', this.value)">' +
           '</div>' +
         '</div>' +
         '<input type="text" style="margin-top:6px; font-size:0.86rem;" value="' + escapeHtml(ch.prompt || '') + '" placeholder="選擇題題幹說明（選填）" oninput="updateTeacherMazeChoiceField(' + cIdx + ', \'prompt\', this.value)">' +
@@ -319,11 +316,13 @@
     if (field === 'lineIndex') {
       ch.lineIndex = Math.max(0, Number(rawVal || 1) - 1);
     } else if (field === 'correctOp') {
-      ch.correctOp = sanitizeRelationalOp(rawVal, '>');
-      ch.options = buildRelationalOptionsList(ch.options, ch.correctOp);
+      ch.correctOp = sanitizeMazeChoiceToken(rawVal, ch.correctOp || '>');
+      if (Array.isArray(ch.options) && ch.options.length > 0 && !ch.options.includes(ch.correctOp)) {
+        ch.options = buildMazeChoiceOptionsList(ch.options, ch.correctOp);
+      }
     } else if (field === 'options') {
-      const parsed = parseCommaTokens(rawVal).filter(function(o) { return VALID_RELATIONAL_OPS.includes(o); });
-      ch.options = buildRelationalOptionsList(parsed, ch.correctOp);
+      const parsed = parseCommaTokens(rawVal);
+      ch.options = buildMazeChoiceOptionsList(parsed, ch.correctOp);
     } else if (field === 'prompt') {
       ch.prompt = String(rawVal || '');
     }
@@ -401,12 +400,12 @@
     }
     if (Array.isArray(target.choices)) {
       target.choices = target.choices.map(function(ch) {
-        const correctOp = sanitizeRelationalOp(ch.correctOp, '>');
+        const correctOp = sanitizeMazeChoiceToken(ch.correctOp, '>');
         return {
           lineIndex: Math.max(0, Math.min((target.codeLines || []).length - 1, Number(ch.lineIndex) || 0)),
           placeholder: '___',
           correctOp: correctOp,
-          options: buildRelationalOptionsList(ch.options, correctOp),
+          options: buildMazeChoiceOptionsList(ch.options, correctOp),
           prompt: String(ch.prompt || '').trim()
         };
       });
@@ -414,11 +413,22 @@
     draftRobotMaze = draftRobotMazes[0];
   }
 
+  function refreshTeacherMazeSelectorLabels() {
+    const mazeSel = document.getElementById('t-maze-index');
+    if (!mazeSel || !Array.isArray(draftRobotMazes)) return;
+    for (let i = 0; i < mazeSel.options.length && i < draftRobotMazes.length; i++) {
+      const mz = draftRobotMazes[i];
+      const title = (mz && mz.title) ? String(mz.title).trim() : ('第 ' + (i + 1) + ' 題尋寶');
+      mazeSel.options[i].textContent = title;
+    }
+  }
+
   function loadTeacherMazeEditorByIndex(idx) {
     if (!Array.isArray(draftRobotMazes) || draftRobotMazes.length < 3) {
       draftRobotMazes = JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes));
     }
     currentTeacherMazeEditIdx = Math.max(0, Math.min(2, Number(idx) || 0));
+    refreshTeacherMazeSelectorLabels();
     const mazeSel = document.getElementById('t-maze-index');
     if (mazeSel) mazeSel.value = String(currentTeacherMazeEditIdx);
     const mz = normalizeRobotMazeConfig(draftRobotMazes[currentTeacherMazeEditIdx], currentTeacherMazeEditIdx);
@@ -1940,7 +1950,7 @@
     if (scope === 'all' || scope === 's4') {
       properties.robotMazes = {
         type: 'ARRAY',
-        description: '第四關機器人尋寶導航（共 3 題 5x5 地圖），座標 r、c 皆為 0～4 整數，start 與 goal 絕對不可在同一格！codeLines 使用「前進 N 格()」「右轉 90 度()」「左轉 90 度()」、變數賦值、for 與 if/else，條件挖空處寫 ___；choices 每題的 options 必須全部為關係運算子（僅限 >、<、>=、<=、==、!=），且僅唯一正確答案能使機器人避開 traps、收齊 gems 並停在 goal。',
+        description: '第四關機器人尋寶導航（共 3 題 5x5 地圖），座標 r、c 皆為 0～4 整數，start 與 goal 絕對不可在同一格！codeLines 可使用本單元會用到的 Python 語法：變數賦值（=、+=、-=、*=、/=、//=、%=）、if/elif/else:、for i in range(...):、while 條件:、break、continue，搭配機器人移動指令「前進 N 格()」（N 可為整數或變數）、「右轉 90 度()」、「左轉 90 度()」，挖空處寫 ___；choices 每題的 correctOp 與 options（4 個不重複選項）不限於關係運算子，可依本單元程式碼與教師提示詞考驗關係運算子、邏輯運算子（and/or/not）、算術/餘數（+//%/**）、複合指定（+=/ -=）或迴圈條件/range 參數，代入 correctOp 後機器人須能避開邊界與 traps、收集 gems 並移動到 goal。',
         items: {
           type: 'OBJECT',
           properties: {
@@ -2106,7 +2116,7 @@
       '1. 全程使用台灣繁體中文，語氣友善且符合國三學生程度。',
       '2. 第一關 blanks：lineIndex 為 0-based 行號，target 必須完全逐字出現於該行程式碼中，options 必須包含 target 且共 4 個不重複選項。',
       '3. 第三關 traceScenarios：提供 2 組測資（測資 A 與平行測資 B），每組預設 5 回合（除非教師明確要求其他回合數）。所有數學運算、條件布林值與字串輸出必須 100% 精準無誤，且每回合 answer 必須完全存在於 options 中。',
-      '4. 第四關 robotMazes：提供 3 題 5x5 機器人尋寶導航（gridSize=5，r 與 c 皆介於 0～4），start 與 goal 絕對不可在同一格！codeLines 僅可使用變數賦值、for i in range(N):、if/elif/else:、前進 N 格()、右轉 90 度()、左轉 90 度()，條件判斷挖空處寫 ___；choices 每題 options 必須全部由關係運算子（>、<、>=、<=、==、!=）組成且僅有 correctOp 能讓條件成立，代入 correctOp 後機器人能避開邊界與 traps、收集所有 gems 並停在 goal。',
+      '4. 第四關 robotMazes：提供 3 題 5x5 機器人尋寶導航（gridSize=5，r 與 c 皆介於 0～4），start 與 goal 絕對不可在同一格！codeLines 支援：變數賦值（=、+=、-=、*=、/=、//=、%=）、if/elif/else:、for i in range(...):、while 條件:、break、continue、前進 N 格()（N 可為整數或變數名稱）、右轉 90 度()、左轉 90 度()，且必須使用 4 格空白縮排，挖空處寫 ___；choices 每題 options 共 4 個不重複選項且必含 correctOp，不限關係運算子，請優先配合「本週 Python 程式碼」實際用到的指令／運算子（如 if/elif、and/or/not、% // **、+=、for range、while 等）與教師提示詞出題！請確認代入 correctOp 後機器人會實際移動（不可停在起點）、不陷入無窮迴圈、不出 5x5 邊界且避開 traps。',
       '5. 若教師只要求微調局部細節，其餘未提及的部分請盡量維持原本的優良結構與準確性。'
     ].join('\n');
 
@@ -2153,9 +2163,12 @@
         const apiKey = keyInputEl ? String(keyInputEl.value || '').trim() : '';
         const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + encodeURIComponent(apiKey);
         const result = await fetchGeminiWithBackoff(apiUrl, payload, 3);
-        rawText = result && result.candidates && result.candidates[0] &&
-          result.candidates[0].content && result.candidates[0].content.parts &&
-          result.candidates[0].content.parts[0] && result.candidates[0].content.parts[0].text;
+        const parts = result && result.candidates && result.candidates[0] &&
+          result.candidates[0].content && Array.isArray(result.candidates[0].content.parts)
+          ? result.candidates[0].content.parts
+          : [];
+        const answerPart = parts.find(function(p) { return p && !p.thought && typeof p.text === 'string' && p.text.trim(); }) || parts[0];
+        rawText = answerPart && answerPart.text;
       }
 
       if (!rawText) {
@@ -2164,25 +2177,50 @@
 
       const aiData = JSON.parse(rawText);
       const codeLinesArr = currentDraft.code.split('\n');
+      const appliedParts = [];
+      const warningParts = [];
 
-      // 套用第一關填空調整
+      // 套用第一關填空調整（驗證 target 是否實際存在於該行，並容錯 AI 偶發給 1-based 行號）
       if ((scope === 'all' || scope === 's1') && Array.isArray(aiData.blanks) && aiData.blanks.length > 0) {
-        draftBlanks = aiData.blanks.map(function(b) {
-          const lineIdx = Math.max(0, Math.min(codeLinesArr.length - 1, Number(b.lineIndex) || 0));
+        const validBlanks = [];
+        aiData.blanks.forEach(function(b) {
+          let lineIdx = Math.max(0, Math.min(codeLinesArr.length - 1, Number(b.lineIndex) || 0));
           const target = String(b.target || '').trim();
+          if (!target) return;
+          const lineMatches = function(idx) {
+            if (idx < 0 || idx >= codeLinesArr.length) return false;
+            const ln = String(codeLinesArr[idx] || '');
+            return Boolean(findPythonTokenSpan(ln, target, 0)) || ln.includes(target);
+          };
+          if (!lineMatches(lineIdx)) {
+            if (lineMatches(lineIdx - 1)) {
+              lineIdx = lineIdx - 1;
+            } else {
+              const foundIdx = codeLinesArr.findIndex(function(_, idx) { return lineMatches(idx); });
+              if (foundIdx !== -1) lineIdx = foundIdx;
+              else return;
+            }
+          }
           const opts = Array.isArray(b.options)
             ? b.options.map(function(o) { return String(o).trim(); }).filter(Boolean)
             : [];
-          if (target && !opts.includes(target)) opts.unshift(target);
-          return { lineIndex: lineIdx, target: target, options: Array.from(new Set(opts)) };
-        }).filter(function(b) { return b.target; });
-        renderTeacherBlanks();
+          if (!opts.includes(target)) opts.unshift(target);
+          validBlanks.push({ lineIndex: lineIdx, target: target, options: Array.from(new Set(opts)) });
+        });
+        if (validBlanks.length > 0) {
+          draftBlanks = validBlanks;
+          renderTeacherBlanks();
+          appliedParts.push('第一關填空 ' + validBlanks.length + ' 題');
+        } else {
+          warningParts.push('第一關：AI 回傳的挖空字詞與主程式碼不符，已保留原填空題');
+        }
       }
 
       // 套用第二關干擾積木調整
       if ((scope === 'all' || scope === 's2') && typeof aiData.stage1Distractor === 'string') {
         document.getElementById('t-distractor').value = aiData.stage1Distractor.trim();
         teacherDistractorEdited = true;
+        appliedParts.push('第二關干擾積木');
       }
 
       // 套用第三關邏輯詠唱戰調整
@@ -2212,12 +2250,19 @@
         });
         currentTeacherTraceScenarioIdx = 0;
         renderTeacherTraceSummary();
+        appliedParts.push('第三關邏輯詠唱戰 ' + draftTraceScenarios.length + ' 組');
       }
 
-      // 套用第四關機器人尋寶導航調整，並透過內建模擬器驗證起終點不重疊、可收齊寶石並抵達終點
+      // 套用第四關機器人尋寶導航調整，並透過自動路徑校正＋模擬驗證確保 100% 可通關（絕不靜默還原成預設題庫）
       if ((scope === 'all' || scope === 's4') && Array.isArray(aiData.robotMazes) && aiData.robotMazes.length > 0) {
+        const prevMazes = Array.isArray(currentDraft.robotMazes) && currentDraft.robotMazes.length > 0
+          ? currentDraft.robotMazes
+          : DEFAULT_CONFIG.robotMazes;
+        let s4UpdatedCount = 0;
+        let s4RepairedCount = 0;
+
         draftRobotMazes = aiData.robotMazes.slice(0, 3).map(function(mz, idx) {
-          const fallbackMz = DEFAULT_CONFIG.robotMazes[idx % 3];
+          const prevMz = prevMazes[idx] || DEFAULT_CONFIG.robotMazes[idx % 3];
           const cleanMz = normalizeRobotMazeConfig({
             mode: 'relational_mcq',
             title: String(mz.title || ('第 ' + (idx + 1) + ' 題尋寶')).trim(),
@@ -2238,50 +2283,31 @@
             gems: (Array.isArray(mz.gems) ? mz.gems : []).map(function(g) {
               return { r: Math.max(0, Math.min(4, Number(g.r) || 0)), c: Math.max(0, Math.min(4, Number(g.c) || 0)) };
             }),
-            codeLines: Array.isArray(mz.codeLines) && mz.codeLines.length > 0 ? mz.codeLines : fallbackMz.codeLines.slice(),
-            choices: Array.isArray(mz.choices) && mz.choices.length > 0 ? mz.choices : fallbackMz.choices,
+            codeLines: Array.isArray(mz.codeLines) && mz.codeLines.length > 0 ? mz.codeLines : prevMz.codeLines.slice(),
+            choices: Array.isArray(mz.choices) && mz.choices.length > 0 ? mz.choices : prevMz.choices,
             explanation: String(mz.explanation || '').trim()
           }, idx);
 
-          const correctOps = cleanMz.choices.map(function(ch) { return ch.correctOp; });
-          const simCheck = simulateRobotChoices(cleanMz, correctOps);
-          if (!simCheck.haltedReason && simCheck.finalPos &&
-              (simCheck.finalPos.r !== cleanMz.start.r || simCheck.finalPos.c !== cleanMz.start.c)) {
-            cleanMz.goal = { r: simCheck.finalPos.r, c: simCheck.finalPos.c };
-            const visitedSet = new Set(simCheck.frames.map(function(f) { return f.r + ',' + f.c; }));
-            const startKey = cleanMz.start.r + ',' + cleanMz.start.c;
-            const goalKey = cleanMz.goal.r + ',' + cleanMz.goal.c;
-            const validGems = cleanMz.gems.filter(function(g) {
-              const k = g.r + ',' + g.c;
-              return k !== startKey && k !== goalKey && visitedSet.has(k);
-            });
-            if (validGems.length > 0) {
-              cleanMz.gems = validGems;
-            } else {
-              const midCells = [];
-              simCheck.frames.forEach(function(f) {
-                const k = f.r + ',' + f.c;
-                if (k !== startKey && k !== goalKey && !midCells.some(function(m) { return m.r === f.r && m.c === f.c; })) {
-                  midCells.push({ r: f.r, c: f.c });
-                }
-              });
-              if (midCells.length >= 2) {
-                cleanMz.gems = [midCells[Math.floor(midCells.length / 3)], midCells[Math.floor((midCells.length * 2) / 3)]];
-              } else if (midCells.length === 1) {
-                cleanMz.gems = [midCells[0]];
-              }
-            }
-          } else {
-            return JSON.parse(JSON.stringify(fallbackMz));
+          const repaired = autoRepairRobotMaze(cleanMz);
+          if (repaired.ok) {
+            s4UpdatedCount++;
+            if (repaired.repaired) s4RepairedCount++;
+            ensureDistinctStartAndGoal(repaired.maze);
+            return repaired.maze;
           }
-          ensureDistinctStartAndGoal(cleanMz);
-          return cleanMz;
+          warningParts.push('第四關第 ' + (idx + 1) + ' 題模擬未通過（' + repaired.message + '），已保留原題');
+          return JSON.parse(JSON.stringify(prevMz));
         });
+
         while (draftRobotMazes.length < 3) {
-          draftRobotMazes.push(JSON.parse(JSON.stringify(DEFAULT_CONFIG.robotMazes[draftRobotMazes.length])));
+          const fillIdx = draftRobotMazes.length;
+          draftRobotMazes.push(JSON.parse(JSON.stringify(prevMazes[fillIdx] || DEFAULT_CONFIG.robotMazes[fillIdx])));
         }
         draftRobotMaze = draftRobotMazes[0];
         loadTeacherMazeEditorByIndex(currentTeacherMazeEditIdx);
+        if (s4UpdatedCount > 0) {
+          appliedParts.push('第四關機器人尋寶 ' + s4UpdatedCount + '/3 題' + (s4RepairedCount > 0 ? '（自動校正路線 ' + s4RepairedCount + ' 題）' : ''));
+        }
       }
 
       // 套用各關卡文字說明調整
@@ -2290,17 +2316,32 @@
         if (aiData.stageInstructions.s2) document.getElementById('t-inst-s2').value = aiData.stageInstructions.s2;
         if (aiData.stageInstructions.s3) document.getElementById('t-inst-s3').value = aiData.stageInstructions.s3;
         if (aiData.stageInstructions.s4) document.getElementById('t-inst-s4').value = aiData.stageInstructions.s4;
+        appliedParts.push('各關卡文字說明');
       }
-
-      teacherManualEdited = true;
-      if (undoBtn) undoBtn.classList.remove('hidden');
 
       aiMsg.style.background = '';
       aiMsg.style.border = '';
       aiMsg.style.color = '';
-      aiMsg.className = 'feedback fb-ok';
-      aiMsg.innerHTML = '✅ <strong>AI 題目調整完成！</strong>' + escapeHtml(aiData.summary || '已將調整結果套用至下方表單，你可以按「👁️ 預覽試玩」確認效果後再儲存發布。');
-      aiMsg.classList.remove('hidden');
+
+      if (appliedParts.length === 0) {
+        aiMsg.className = 'feedback fb-err';
+        aiMsg.innerHTML = '⚠️ <strong>本次 AI 調整未能套用至表單（已保留原本題目）：</strong>' +
+          escapeHtml(warningParts.join('；') || 'AI 未產生可套用的有效變更，請換個說法或簡化提示詞後重試。');
+        aiMsg.classList.remove('hidden');
+      } else {
+        teacherManualEdited = true;
+        if (undoBtn) undoBtn.classList.remove('hidden');
+        aiMsg.className = 'feedback fb-ok';
+        const warnHtml = warningParts.length > 0
+          ? '<div style="margin-top:6px; color:#fde68a;">⚠️ 注意：' + escapeHtml(warningParts.join('；')) + '</div>'
+          : '';
+        aiMsg.innerHTML =
+          '✅ <strong>AI 題目調整完成！</strong>' + escapeHtml(aiData.summary || '') +
+          '<div style="margin-top:6px; font-size:0.9rem; color:#bbf7d0;">📋 實際已更新：' + escapeHtml(appliedParts.join('、')) + '</div>' +
+          warnHtml +
+          '<div style="margin-top:6px; font-size:0.88rem; color:#fef08a;">📌 提醒：目前僅套用至下方草稿表單，確認後請記得點擊頁面最下方「🚀 儲存並發布至全班」才會同步給學生！</div>';
+        aiMsg.classList.remove('hidden');
+      }
     } catch (err) {
       aiMsg.style.background = '';
       aiMsg.style.border = '';

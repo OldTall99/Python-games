@@ -4,7 +4,7 @@
     s1: '先閱讀整段程式碼的流程，再為藍色的下拉選單挑選出正確的 Python 運算子或關鍵字！',
     s2: '裡面藏了 1 行無效干擾積木，請先按「🚫 排除」移至下方排除區；其餘積木可用滑鼠拖曳調整順序，並記得冒號 : 的下一行要按「縮排 ▶」！',
     s3: '【邏輯詠唱戰｜共 5 回合】化身邏輯勇者討伐 Bug 魔王！觀察目前魔力變數與黃色「⚡ 詠唱中」游標指到的那一行，連續 5 回合點擊正確的「詠唱技能卡」即可發動暴擊擊倒魔王；選錯則會遭到魔王反擊喔！',
-    s4: '【機器人尋寶導航｜共 3 題】閱讀右側機器人導航 Python 程式，透過「關係運算子選擇題（>、<、>=、<=、==、!=）」選出正確的運算子！\n讓機器人從起點出發，避開 🔥 火焰陷阱、收齊地圖上全部 💎 寶石並順利抵達標示的 🏁 終點即可過關！'
+    s4: '【機器人尋寶導航｜共 3 題】閱讀右側機器人導航 Python 程式，透過「Python 指令／運算子選擇題」選出正確的語法或運算子！\n讓機器人從起點出發，避開 🔥 火焰陷阱、收齊地圖上全部 💎 寶石並順利抵達標示的 🏁 終點即可過關！'
   };
 
   // Google 雲端硬碟首頁橫幅圖片自動備援載入器（首筆與 <img> 初始 src 對齊，避免重複載入同一失效連結）
@@ -2187,26 +2187,53 @@
     }
   }
 
-  /* ---------- 第四關：機器人尋寶導航 — 關係運算子選擇題控制（共 3 題｜20分） ---------- */
+  /* ---------- 第四關：機器人尋寶導航 — Python 指令／運算子選擇題控制（共 3 題｜20分） ---------- */
 
+  function sanitizeMazeChoiceToken(op, fallbackOp) {
+    const clean = String(op == null ? '' : op).replace(/[\r\n]+/g, ' ').trim();
+    if (clean) return clean.slice(0, 48);
+    const fb = String(fallbackOp == null ? '' : fallbackOp).trim();
+    return fb || '>';
+  }
+
+  function buildMazeChoiceOptionsList(rawOpts, correctOp) {
+    const safeCorrect = sanitizeMazeChoiceToken(correctOp, '>');
+    const filtered = (Array.isArray(rawOpts) ? rawOpts : [])
+      .map(function(o) { return String(o == null ? '' : o).replace(/[\r\n]+/g, ' ').trim(); })
+      .filter(Boolean);
+    const set = new Set(filtered);
+    set.add(safeCorrect);
+
+    // 僅當選項不足 2 個（或關係運算子選項不足 4 個）時依語法類別自動補齊合理誘答選項
+    let fallbackPool = [];
+    if (VALID_RELATIONAL_OPS.includes(safeCorrect)) {
+      fallbackPool = ['>', '<', '==', '<=', '>=', '!='];
+    } else if (['and', 'or', 'not'].includes(safeCorrect)) {
+      fallbackPool = ['and', 'or', 'not', '=='];
+    } else if (['+', '-', '*', '/', '//', '%', '**'].includes(safeCorrect)) {
+      fallbackPool = ['+', '-', '*', '//', '%', '**'];
+    } else if (['+=', '-=', '*=', '/=', '//=', '%='].includes(safeCorrect)) {
+      fallbackPool = ['+=', '-=', '*=', '//=', '%='];
+    } else if (['if', 'elif', 'else', 'for', 'while'].includes(safeCorrect)) {
+      fallbackPool = ['if', 'elif', 'else', 'for', 'while'];
+    } else if (set.size < 2) {
+      fallbackPool = ['>', '<', '==', '!='];
+    }
+
+    const minSize = VALID_RELATIONAL_OPS.includes(safeCorrect) ? 4 : Math.min(4, Math.max(2, fallbackPool.length));
+    for (let i = 0; i < fallbackPool.length && set.size < minSize; i++) {
+      set.add(fallbackPool[i]);
+    }
+    return Array.from(set).slice(0, 6);
+  }
+
+  // 保留舊函式名稱相容外部或既有呼叫
   function sanitizeRelationalOp(op, fallbackOp) {
-    const clean = String(op || '').trim();
-    if (VALID_RELATIONAL_OPS.includes(clean)) return clean;
-    return VALID_RELATIONAL_OPS.includes(fallbackOp) ? fallbackOp : '>';
+    return sanitizeMazeChoiceToken(op, fallbackOp);
   }
 
   function buildRelationalOptionsList(rawOpts, correctOp) {
-    const safeCorrect = sanitizeRelationalOp(correctOp, '>');
-    const filtered = (Array.isArray(rawOpts) ? rawOpts : [])
-      .map(function(o) { return String(o || '').trim(); })
-      .filter(function(o) { return VALID_RELATIONAL_OPS.includes(o); });
-    const set = new Set(filtered);
-    set.add(safeCorrect);
-    const preferredFill = ['>', '<', '==', '<=', '>=', '!='];
-    for (let i = 0; i < preferredFill.length && set.size < 4; i++) {
-      set.add(preferredFill[i]);
-    }
-    return Array.from(set).slice(0, 4);
+    return buildMazeChoiceOptionsList(rawOpts, correctOp);
   }
 
   function ensureDistinctStartAndGoal(mazeObj) {
@@ -2306,21 +2333,21 @@
     if (hasChoices) {
       clean.choices = clean.choices.map(function(ch, cIdx) {
         const lineIdx = Math.max(0, Math.min(clean.codeLines.length - 1, Number(ch && ch.lineIndex) || 0));
-        const correctOp = sanitizeRelationalOp(ch && ch.correctOp, '>');
-        const options = buildRelationalOptionsList(ch && ch.options, correctOp);
+        const correctOp = sanitizeMazeChoiceToken(ch && ch.correctOp, '>');
+        const options = buildMazeChoiceOptionsList(ch && ch.options, correctOp);
         return {
           lineIndex: lineIdx,
           placeholder: String((ch && ch.placeholder) || '___'),
           correctOp: correctOp,
           options: options,
-          prompt: String((ch && ch.prompt) || ('【選擇題 ' + (cIdx + 1) + '｜第 ' + (lineIdx + 1) + ' 行】請選出正確的關係運算子控制機器人前進至終點：')).trim()
+          prompt: String((ch && ch.prompt) || ('【選擇題 ' + (cIdx + 1) + '｜第 ' + (lineIdx + 1) + ' 行】請選出正確的 Python 指令或運算子控制機器人前進至終點：')).trim()
         };
       });
     } else {
-      // 相容舊版單一 bugToken 題庫：自動轉為關係運算子選擇題
+      // 相容舊版單一 bugToken 題庫：自動轉為選擇題
       const fixIdx = Math.max(0, Math.min(clean.codeLines.length - 1, Number(clean.fixLineIndex) || 0));
       const bugTok = String(clean.bugToken || '<').trim();
-      const correctOp = sanitizeRelationalOp(clean.correctToken, '>');
+      const correctOp = sanitizeMazeChoiceToken(clean.correctToken, '>');
       if (clean.codeLines[fixIdx] && clean.codeLines[fixIdx].includes(bugTok)) {
         clean.codeLines[fixIdx] = clean.codeLines[fixIdx].replace(bugTok, '___');
       }
@@ -2328,8 +2355,8 @@
         lineIndex: fixIdx,
         placeholder: '___',
         correctOp: correctOp,
-        options: buildRelationalOptionsList(clean.tokenOptions, correctOp),
-        prompt: '【選擇題 ①｜第 ' + (fixIdx + 1) + ' 行】請選出正確的關係運算子填入條件式，讓機器人收齊寶石並抵達終點：'
+        options: buildMazeChoiceOptionsList(clean.tokenOptions, correctOp),
+        prompt: '【選擇題 ①｜第 ' + (fixIdx + 1) + ' 行】請選出正確的 Python 指令或運算子填入程式，讓機器人收齊寶石並抵達終點：'
       }];
     }
 
@@ -2337,7 +2364,7 @@
     if (!rawDesc || rawDesc.includes('點擊地圖上機器人最終會停下的傳送門格子') || rawDesc.includes('點擊傳送門格子') || rawDesc.includes('點選右側 Python 指令')) {
       const gemCount = clean.gems.length;
       const goalCoord = '(' + (clean.goal.r + 1) + ', ' + (clean.goal.c + 1) + ')';
-      clean.description = '【第 ' + (idx + 1) + ' / 3 題】機器人從 (' + (clean.start.r + 1) + ', ' + (clean.start.c + 1) + ') 面向「' + getDirChineseLabel(clean.start.dir) + '」出發！請完成右側關係運算子選擇題，控制機器人避開 🔥 陷阱、收齊 ' + gemCount + ' 顆 💎 寶石並抵達 🏁 終點 ' + goalCoord + '！';
+      clean.description = '【第 ' + (idx + 1) + ' / 3 題】機器人從 (' + (clean.start.r + 1) + ', ' + (clean.start.c + 1) + ') 面向「' + getDirChineseLabel(clean.start.dir) + '」出發！請完成右側 Python 指令選擇題，控制機器人避開 🔥 陷阱、收齊 ' + gemCount + ' 顆 💎 寶石並抵達 🏁 終點 ' + goalCoord + '！';
     } else {
       clean.description = rawDesc;
     }
@@ -2467,7 +2494,7 @@
     updateMazeTrialBtnLabel();
     document.getElementById('maze-task-desc').textContent = activeMazeConfig.description;
     document.getElementById('maze-sim-status').innerHTML =
-      '💡 提示：機器人起點在 <strong>(' + (robotCurrentPos.r + 1) + ', ' + (robotCurrentPos.c + 1) + ')</strong>、面向 <strong>' + getDirChineseLabel(robotCurrentPos.dir) + '</strong>，終點 🏁 在 <strong>(' + (activeMazeConfig.goal.r + 1) + ', ' + (activeMazeConfig.goal.c + 1) + ')</strong>。請選擇右側關係運算子控制機器人收齊寶石並抵達終點！';
+      '💡 提示：機器人起點在 <strong>(' + (robotCurrentPos.r + 1) + ', ' + (robotCurrentPos.c + 1) + ')</strong>、面向 <strong>' + getDirChineseLabel(robotCurrentPos.dir) + '</strong>，終點 🏁 在 <strong>(' + (activeMazeConfig.goal.r + 1) + ', ' + (activeMazeConfig.goal.c + 1) + ')</strong>。請選擇右側 Python 指令／運算子控制機器人收齊寶石並抵達終點！';
 
     const fb = document.getElementById('stage4-fb');
     if (fb) fb.classList.add('hidden');
@@ -2702,18 +2729,21 @@
     const missingGems = Math.max(0, simResult.totalGems - simResult.collectedGems.length);
 
     if (simResult.haltedReason === 'wall') {
-      return '關係運算子選錯了，機器人在 ' + coordText + ' 撞到迷宮牆壁！請重新判斷條件式的真假值。';
+      return '選項不正確，機器人在 ' + coordText + ' 撞到迷宮牆壁！請重新檢視程式邏輯與條件。';
     }
     if (simResult.haltedReason === 'trap') {
-      return '關係運算子選錯了，機器人在 ' + coordText + ' 踩到火焰陷阱 🔥！請重新判斷條件式的真假值。';
+      return '選項不正確，機器人在 ' + coordText + ' 踩到火焰陷阱 🔥！請重新檢視程式邏輯與條件。';
+    }
+    if (simResult.haltedReason === 'limit') {
+      return '選項造成迴圈次數過多（可能無窮迴圈），請重新檢查迴圈與條件！';
     }
     if (simResult.reachedGoal && !simResult.allGemsCollected) {
       return '機器人抵達終點 ' + goalText + ' 了，但還有 ' + missingGems + ' 顆寶石 💎 尚未收集！';
     }
     if (!simResult.allGemsCollected) {
-      return '機器人最後停在 ' + coordText + '，尚未收齊寶石 💎 且未抵達終點 ' + goalText + '，請重新選擇關係運算子！';
+      return '機器人最後停在 ' + coordText + '，尚未收齊寶石 💎 且未抵達終點 ' + goalText + '，請重新選擇程式指令！';
     }
-    return '機器人最後停在 ' + coordText + '，沒有抵達標示的終點 ' + goalText + '，請重新檢查關係運算子！';
+    return '機器人最後停在 ' + coordText + '，沒有抵達標示的終點 ' + goalText + '，請重新檢查程式指令！';
   }
 
   function hasUnansweredMazeChoices() {
@@ -2730,7 +2760,7 @@
     const fb = document.getElementById('stage4-fb');
 
     if (hasUnansweredMazeChoices()) {
-      showInlineError(fb, '⚠️ 請先在「步驟 2」選出所有關係運算子選擇題的答案，再試跑模擬！');
+      showInlineError(fb, '⚠️ 請先在「步驟 2」選出所有選擇題的答案，再試跑模擬！');
       return;
     }
 
@@ -2751,7 +2781,7 @@
     }
 
     const simResult = simulateRobotChoices(activeMazeConfig, mazeSelectedOps);
-    statusBox.innerHTML = '🤖 <strong>模擬執行中...</strong>觀察機器人依照你選擇的關係運算子移動的軌跡！' + escapeHtml(penaltyNote);
+    statusBox.innerHTML = '🤖 <strong>模擬執行中...</strong>觀察機器人依照你選擇的指令移動的軌跡！' + escapeHtml(penaltyNote);
 
     playRobotFrames(simResult.frames, function() {
       if (simResult.missionComplete) {
@@ -2820,14 +2850,14 @@
     const statusBox = document.getElementById('maze-sim-status');
 
     if (hasUnansweredMazeChoices()) {
-      showInlineError(fb, '⚠️ 請先完成右側所有關係運算子選擇題，再啟動機器人！');
+      showInlineError(fb, '⚠️ 請先完成右側所有選擇題，再啟動機器人！');
       return;
     }
 
     if (fb) fb.classList.add('hidden');
     mazeWrongChoiceIndices.clear();
     if (statusBox) {
-      statusBox.innerHTML = '🚀 <strong>正式啟動機器人！</strong>正在執行你選擇的關係運算子條件式...';
+      statusBox.innerHTML = '🚀 <strong>正式啟動機器人！</strong>正在執行你選擇的 Python 導航指令...';
     }
 
     const simResult = simulateRobotChoices(activeMazeConfig, mazeSelectedOps);
